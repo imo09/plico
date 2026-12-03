@@ -27,7 +27,7 @@ export const chiaveSegno = s => s.chiave || (s.doc + ':' + s.id);
 export const unisciSegni = (locali, remoti) => unisciRecord(locali, remoti, chiaveSegno, firmaSegno);
 
 // campi della scheda che viaggiano fra dispositivi; "aperto", "pagina", "segniModificato", "conSegni" restano del dispositivo
-export const CAMPI_SCHEDA = ['id', 'nome', 'cartella', 'preferito', 'origine', 'stile', 'pagine', 'peso', 'impronta', 'protetto', 'creato', 'modificato', 'eliminato', 'rimosso'];
+export const CAMPI_SCHEDA = ['id', 'nome', 'cartella', 'preferito', 'origine', 'formato', 'stile', 'sfondi', 'pagine', 'peso', 'impronta', 'protetto', 'creato', 'modificato', 'eliminato', 'rimosso'];
 export function pubblica(scheda) { const o = {}; for (const k of CAMPI_SCHEDA) o[k] = scheda[k] ?? null; return o; }
 export function unisciSchede(locali, remoti) {
   const L = new Map(locali.map(s => [s.id, s]));
@@ -35,7 +35,7 @@ export function unisciSchede(locali, remoti) {
   const completa = p => ({ aperto: p.creato, pagina: 1, segniModificato: 0, conSegni: false, ...(L.get(p.id) || {}), ...p });
   return { tutti: u.tutti.map(completa), perLocale: u.perLocale.map(completa), perRemoto: u.perRemoto };
 }
-export const CAMPI_CARTELLA = ['id', 'nome', 'colore', 'genitore', 'ordine', 'creato', 'modificato', 'eliminato', 'rimosso'];
+export const CAMPI_CARTELLA = ['id', 'nome', 'colore', 'icona', 'genitore', 'ordine', 'creato', 'modificato', 'eliminato', 'rimosso'];
 export function pubblicaCartella(c) { const o = {}; for (const k of CAMPI_CARTELLA) o[k] = c[k] ?? null; return o; }
 
 // toglie le lapidi più vecchie di "giorni"; quando(r) dice da quando il record è una lapide (0 = non lo è)

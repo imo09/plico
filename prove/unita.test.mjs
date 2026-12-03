@@ -98,3 +98,51 @@ test('riquadri dei segni', () => {
   assert.equal(intersecano([0, 0, 1, 1], [2, 2, 3, 3]), false);
   assert.equal(intersecano(rettDi({ rett: [0, 0, 2, 2] }), [1, 1, 3, 3]), true);
 });
+
+// ---------- 2.3: sfondi, modelli, conversioni ----------
+import { sfondoDi, forme, flusso, MODELLI, FORMATI, testoPdf } from '../src/38-sfondi.js';
+import { riconosci, senzaEstensione, convertiInPdf, _prova } from '../src/45-converti.js';
+test('sfondi: le stringhe della 2.2 restano valide, ogni modello disegna qualcosa', () => {
+  assert.equal(sfondoDi('quadretti').motivo, 'quadretti');
+  assert.equal(sfondoDi('bianco').motivo, 'bianco');
+  assert.equal(sfondoDi({ motivo: 'righe', passo: 7 }).passo, 7);
+  const [L, A] = FORMATI.A4;
+  for (const m of MODELLI) {
+    const f = forme(sfondoDi(m), L, A);
+    if (m.id !== 'vuoto') assert.ok(f.linee.length + f.punti.length + f.rett.length > 0, m.id);
+    assert.match(flusso(sfondoDi(m), L, A).flusso, /^q?|re f/);
+  }
+  assert.equal(testoPdf('(a)\\'), '\\(a\\)\\\\');
+});
+test('pdfVuoto: più pagine con sfondi diversi e testata con testo', () => {
+  const b = pdfVuoto(3, [sfondoDi('puntini'), { ...sfondoDi('righe'), testata: 20, titolo: 'Città €', data: true }, 'bianco'], FORMATI.A5);
+  const t = new TextDecoder('latin1').decode(b);
+  assert.match(t, /^%PDF-1\./);
+  assert.equal((t.match(/\/Type \/Page\b/g) || []).length, 3);
+  assert.match(t, /\/F1 \d+ 0 R/);
+  assert.match(t, /%%EOF\s*$/);
+});
+test('riconosci i formati dai byte e dal nome', () => {
+  const b = s => new TextEncoder().encode(s);
+  assert.equal(riconosci('a.pdf', b('%PDF-1.7')), 'pdf');
+  assert.equal(riconosci('x.bin', b('%PDF-1.4')), 'pdf');
+  assert.equal(riconosci('libro.epub', new Uint8Array([0x50, 0x4b, 3, 4])), 'epub');
+  assert.equal(riconosci('f.cbz', new Uint8Array([0x50, 0x4b, 3, 4])), 'cbz');
+  assert.equal(riconosci('n.md', b('# Titolo')), 'markdown');
+  assert.equal(riconosci('t.txt', b('ciao')), 'testo');
+  assert.equal(riconosci('i.png', new Uint8Array([0x89, 0x50, 0x4e, 0x47])), 'immagine');
+  assert.equal(riconosci('a.docx', new Uint8Array([0x50, 0x4b, 3, 4])), null);
+  assert.equal(senzaEstensione('Romanzo.epub'), 'Romanzo');
+});
+test('Markdown e testo diventano un PDF valido', async () => {
+  const md = new Blob(['# Titolo\n\nUn paragrafo con **grassetto**, *corsivo* e un €.\n\n- uno\n- due\n\n> citazione\n\n```\ncodice\n```\n']);
+  md.name = 'note.md';
+  const pdf = await convertiInPdf(md, 'markdown');
+  const t = new TextDecoder('latin1').decode(new Uint8Array(await pdf.arrayBuffer()));
+  assert.match(t, /^%PDF-1\./); assert.match(t, /\/Type \/Page\b/); assert.match(t, /%%EOF\s*$/);
+  const lungo = new Blob([('Riga di testo abbastanza lunga da andare a capo. ').repeat(800)]);
+  const p2 = await convertiInPdf(lungo, 'testo');
+  const t2 = new TextDecoder('latin1').decode(new Uint8Array(await p2.arrayBuffer()));
+  assert.ok((t2.match(/\/Type \/Page\b/g) || []).length > 3);
+  assert.ok(_prova.blocchiMarkdown('# A\n\ntesto').length >= 2);
+});

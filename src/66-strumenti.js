@@ -36,7 +36,8 @@ function apriEditor(seg, pagina, x, y) {
   });
   S.zona.append(box);
   posiziona();
-  setTimeout(() => area.focus({ preventScroll: true }), 0);
+  area.focus({ preventScroll: true });
+  setTimeout(() => { if (T.ed?.area === area && document.activeElement !== area) area.focus({ preventScroll: true }); }, 0);
   disegnaBarra();
 }
 function posiziona() {

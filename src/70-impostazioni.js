@@ -7,17 +7,31 @@ import { unisciSchede, unisciRecord, unisciSegni, pubblica, pubblicaCartella } f
 import { scomponiBlob, fileDi, apriDocumento, miniatura } from './40-pdf.js';
 import { creaZip, leggiZip } from './42-zip.js';
 import { L, impostaL, svuotaCestino, vivi, caricaLibreria, dimenticaMiniatura, salvaScheda } from './50-libreria.js';
+import { NOMI_FORMATI } from './38-sfondi.js';
+import { scegliSfondo, anteprima, nomeDi, modelliUtente, modificaModello, eliminaModello, nuovoModello, salvaModello } from './55-fogli.js';
 import { D } from './60-documento.js';
 
 export const VERSIONE = '{{VERSIONE}}';
 export const sezioniExtra = [];   // 80-sync.js aggiunge qui la sezione Sincronizzazione
 
+// Guida (2.3): pagina a parte, raggiunta dalle Impostazioni o da #guida
 export const GUIDA = [
-  ['A cosa serve', 'plico apre i tuoi PDF, te li fa leggere e ti lascia scriverci sopra a mano. I documenti restano su questo dispositivo.'],
-  ['Come funziona', 'Importa un PDF con il +. Tocca un documento per leggerlo. Tocca Scrivi per usare penna, evidenziatore e gomma; tocca Leggi per tornare alla lettura. Con una penna, come la S Pen, la penna scrive e il dito scorre. Ogni segno si salva da solo.'],
-  ['Opzioni', 'Tocca di nuovo lo strumento attivo per cambiare colore e spessore. Tieni ferma la penna a fine tratto per avere una linea dritta. Con Testo scrivi con la tastiera; con Forme tracci linee, frecce, rettangoli ed ellissi; con Seleziona sposti, ridimensioni, copi o elimini i segni. Dal menu inserisci un\'immagine o la tua firma; da Pagine aggiungi, sposti o elimini pagine. Nella libreria tieni premuto un documento per sceglierne più di uno. Doppio tocco per ingrandire, tocco con due dita per annullare.'],
+  ['A cosa serve', 'plico apre i tuoi documenti, te li fa leggere e ti lascia scriverci sopra a mano. Legge i PDF e anche libri ePub e FB2, fumetti CBZ, immagini, testi e Markdown: li trasforma in PDF, così li sottolinei e ci scrivi come su un PDF. I documenti restano su questo dispositivo.'],
+  ['Come funziona', 'Importa uno o più documenti con il + o con Importa. Tocca un documento per leggerlo. Tocca Scrivi per usare penna, evidenziatore e gomma; tocca Leggi per tornare alla lettura. Con una penna, come la S Pen, la penna scrive e il dito scorre. Ogni segno si salva da solo. Il pulsante Schermo intero, o il tasto F, nasconde tutto tranne la pagina, in lettura e in scrittura.'],
+  ['Colore e tratto', 'Tocca il colore attivo, o di nuovo lo strumento attivo, per aprire la tavolozza: colori, colori tuoi, spessore con l\'anteprima del tratto. Scegli e poi tocca la pagina: la tavolozza si chiude e il tratto parte già con le scelte nuove.'],
+  ['Il tasto della penna', 'Tieni premuto il tasto laterale della S Pen mentre scrivi e la penna diventa una gomma; lo lasci e torna penna. Nelle Impostazioni puoi scegliere che una pressione accenda e spenga la gomma, oppure che il tasto non faccia nulla. La gomma in fondo alle penne che la hanno funziona sempre.'],
+  ['Pagine e documenti', 'Da Pagine, nel menu del documento, vedi tutte le pagine: tocca + fra una pagina e l\'altra per aggiungere in quel punto pagine vuote, un documento della libreria (anche solo alcune pagine) o file del dispositivo. Sposti ed elimini le pagine con le frecce e il menu. Se importi più file insieme, plico ti chiede se tenerli separati o farne un solo documento, nell\'ordine che scegli e con le pagine che vuoi.'],
+  ['Sfondi e modelli', 'Un documento vuoto nasce con lo sfondo che scegli: bianco, puntini, righe, quadretti, isometrico, pentagramma, oppure un modello come Cornell, colonne, attività, riunione, agenda del giorno o della settimana. Con Personalizza cambi passo, spessore, colore delle linee, carta, colonne, testata, margine. Salva come modello per riusarlo. Dal menu del documento, Sfondo del foglio cambia la pagina o tutto il documento. Nelle Impostazioni scegli gli sfondi predefiniti.'],
+  ['Altro', 'Con Testo scrivi con la tastiera; con Forme tracci linee, frecce, rettangoli ed ellissi; con Seleziona sposti, ridimensioni, copi o elimini i segni. Dal menu inserisci un\'immagine o la tua firma. Nella libreria tieni premuto un documento per sceglierne più di uno, poi trascinali su una cartella o uniscili. Le cartelle hanno un colore e un\'icona a scelta. Doppio tocco per ingrandire, tocco con due dita per annullare.'],
   ['Esempio', 'Ti arriva un modulo. Condividi > plico, firmi, poi Condividi per rimandarlo. Chi lo riceve vede la firma con qualsiasi lettore PDF.'],
-  ['Attenzione', 'I documenti vivono nel browser di questo dispositivo: se cancelli i dati del sito o disinstalli l\'app, li perdi. Esporta ogni tanto una copia di sicurezza dalle Impostazioni. Su iPhone il sistema può svuotare l\'archivio dopo un lungo periodo senza uso. I documenti non si vedono nell\'Archivio del telefono: usa Condividi o Salva una copia, anche per stampare. plico regge PDF fino a 200 MB; uno molto grande si apre più lentamente e su un telefono con poca memoria Condividi può non riuscire. plico non modifica il testo dei PDF e non apre file Word, Excel o PowerPoint: esportali in PDF dall\'app che li ha creati.']
+  ['Attenzione', 'I documenti vivono nel browser di questo dispositivo: se cancelli i dati del sito o disinstalli l\'app, li perdi. Esporta ogni tanto una copia di sicurezza dalle Impostazioni. Su iPhone il sistema può svuotare l\'archivio dopo un lungo periodo senza uso. plico regge documenti fino a 200 MB; uno molto grande si apre più lentamente. plico non modifica il testo dei PDF e non apre file Word, Excel o PowerPoint: esportali in PDF dall\'app che li ha creati.']
+];
+export const DOMANDE = [
+  ['Quando importo un file, plico ne fa una copia?', 'Sì. plico copia il documento nel proprio archivio, dentro il browser di questo dispositivo. Il file originale resta dov\'era e non viene mai modificato.'],
+  ['Se cancello il file originale, sparisce anche da plico?', 'No. La copia di plico è indipendente: puoi cancellare, spostare o rinominare l\'originale senza conseguenze. Vale anche al contrario: eliminare un documento in plico non tocca l\'originale.'],
+  ['Dove trovo i documenti con i miei segni?', 'Non si vedono nell\'Archivio del telefono. Usa Condividi o Salva una copia: ottieni un PDF con i segni, che si apre con qualsiasi lettore, anche per stampare.'],
+  ['Che cosa succede a ePub, fumetti e immagini?', 'plico li trasforma in PDF al momento dell\'importazione: i libri con impaginazione da lettura, le immagini e i fumetti una pagina per immagine. Da lì in poi li leggi e ci scrivi come su un PDF. I fumetti CBR, che sono archivi RAR, vanno prima convertiti in CBZ.'],
+  ['Si sincronizza fra più dispositivi?', 'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.']
 ];
 const LICENZE = 'pdf.js 6.4.299, Mozilla: licenza Apache 2.0, con i font standard Foxit e Liberation e le rispettive licenze.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: licenza MIT.\n\nSpace Grotesk, Space Mono e Poppins: SIL Open Font License 1.1.\n\nIl testo completo delle licenze è nel file LICENZE.txt del sito e in lib/pdfjs/LICENSE.';
 
@@ -28,7 +42,7 @@ export function applicaTema(t = L.imp.tema || 'auto') {
 
 // ---------- copia di sicurezza (punti 118-120) ----------
 const PARTE = 1024 * 1048576;
-const CHIAVI_IMP = ['tema', 'splash', 'latoBarra', 'raddrizza', 'lineaDritta', 'vista', 'ordine', 'colori', 'coloriRecenti', 'spessori', 'strumento'];
+const CHIAVI_IMP = ['tema', 'splash', 'latoBarra', 'raddrizza', 'lineaDritta', 'agganciaTesto', 'vista', 'ordine', 'colori', 'coloriRecenti', 'coloriPersonali', 'spessori', 'strumento', 'forma', 'corpo', 'tastoPenna', 'modelli', 'sfondoNuovo', 'sfondoPagina', 'formatoNuovo'];
 export async function esportaTutto() {
   const docs = vivi();
   if (!docs.length) { avviso('Non ci sono documenti da esportare.'); return; }
@@ -136,11 +150,26 @@ async function sezioni() {
       riga({ testo: 'Raddrizza tenendo premuto', sotto: 'Tieni ferma la penna a fine tratto', destra: interruttore(L.imp.raddrizza !== false, 'Raddrizza tenendo premuto', v => impostaL('raddrizza', v).then(ridisegna)) }),
       riga({ testo: 'Linea dritta automatica', sotto: 'Per l\'evidenziatore', destra: interruttore(L.imp.lineaDritta !== false, 'Linea dritta automatica', v => impostaL('lineaDritta', v).then(ridisegna)) }),
       riga({ testo: 'Evidenziatore agganciato al testo', sotto: 'Se parti da una parola, segue le righe del testo', destra: interruttore(L.imp.agganciaTesto !== false, 'Evidenziatore agganciato al testo', v => impostaL('agganciaTesto', v).then(ridisegna)) }),
+      riga({ testo: 'Tasto della penna', sotto: { gomma: 'Tienilo premuto per cancellare', alterna: 'Premilo per passare alla gomma e tornare', nessuno: 'Non fa nulla' }[L.imp.tastoPenna || 'gomma'], destra: segmenti([['gomma', 'Gomma'], ['alterna', 'Alterna'], ['nessuno', 'Niente']], L.imp.tastoPenna || 'gomma', 'Tasto della penna', v => impostaL('tastoPenna', v).then(ridisegna)) }),
       riga({ testo: 'Prova la penna', sotto: 'Pressione, inclinazione, tasto laterale', destra: azione('Apri', () => vai('#penna')) }),
       L.imp.firma ? riga({ testo: 'Firma salvata', sotto: 'Su questo dispositivo', destra: azione('Cancella', async () => { await impostaL('firma', null); avviso('Firma cancellata'); ridisegna(); }) }) : null].filter(Boolean) },
     { id: 'aspetto', titolo: 'Aspetto', icona: 'aspetto', riassunto: 'Tema ' + { auto: 'automatico', chiaro: 'chiaro', scuro: 'scuro' }[tema], righe: () => [
       riga({ testo: 'Tema', destra: segmenti([['auto', 'Automatico'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']], tema, 'Tema', async v => { await impostaL('tema', v); applicaTema(v); ridisegna(); }) }),
       riga({ testo: 'Animazione di avvio', sotto: 'Spenta anche con "riduci movimento"', destra: interruttore(L.imp.splash !== false, 'Animazione di avvio', async v => { await impostaL('splash', v); try { localStorage.setItem('plico-splash', v ? 'si' : 'no'); } catch {} }) })] },
+    { id: 'fogli', titolo: 'Fogli e modelli', icona: 'sfondo', riassunto: 'Nuovi documenti: ' + nomeDi(L.imp.sfondoNuovo || 'righe') + ', ' + (L.imp.formatoNuovo || 'A4'), righe: () => [
+      riga({ testo: 'Documento vuoto nuovo', sotto: nomeDi(L.imp.sfondoNuovo || 'righe') + ' - ' + (NOMI_FORMATI.find(f => f[0] === (L.imp.formatoNuovo || 'A4'))?.[1] || 'A4'), destra: el('span.con-anteprima', null, anteprima(L.imp.sfondoNuovo || 'righe', 30, L.imp.formatoNuovo || 'A4'), azione('Cambia', async () => {
+        const r = await scegliSfondo({ titolo: 'Documento vuoto nuovo', sotto: 'Sfondo e formato proposti quando crei un documento vuoto.', attuale: L.imp.sfondoNuovo || 'righe', formato: L.imp.formatoNuovo || 'A4', conFormato: true, ok: 'Salva' });
+        if (r) { await impostaL('sfondoNuovo', r.spec); await impostaL('formatoNuovo', r.formato); ridisegna(); }
+      })) }),
+      riga({ testo: 'Pagine aggiunte', sotto: 'Pagine vuote aggiunte a un PDF: ' + nomeDi(L.imp.sfondoPagina || 'bianco') + '. Nei fogli di plico la pagina nuova riprende lo sfondo di quella vicina.', destra: el('span.con-anteprima', null, anteprima(L.imp.sfondoPagina || 'bianco', 30), azione('Cambia', async () => {
+        const r = await scegliSfondo({ titolo: 'Pagine aggiunte', sotto: 'Sfondo proposto per le pagine vuote che aggiungi a un PDF.', attuale: L.imp.sfondoPagina || 'bianco', ok: 'Salva' });
+        if (r) { await impostaL('sfondoPagina', r.spec); ridisegna(); }
+      })) }),
+      ...modelliUtente().map(m => riga({ testo: m.nome, sotto: 'Modello personale', destra: el('span.con-anteprima', null, anteprima(m, 30),
+        azione('Modifica', async () => { if (await modificaModello(m)) ridisegna(); }),
+        azione('Rinomina', async () => { if (await salvaModello(m, { id: m.id, nome: m.nome })) ridisegna(); }),
+        bottoneIcona('cestino', 'Elimina il modello ' + m.nome, async () => { if (await eliminaModello(m)) ridisegna(); })) })),
+      riga({ testo: 'Nuovo modello', sotto: modelliUtente().length ? 'Parti da un modello e personalizzalo' : 'Crea un modello tuo, per esempio un planner o un foglio a colonne', destra: azione('Crea', async () => { await nuovoModello(); ridisegna(); }) })] },
     ...sezioniExtra.map(f => f()).filter(Boolean),
     { id: 'archivio', titolo: 'Archivio', icona: 'archivio', riassunto: peso(sp.usato) + ' - ' + (L.imp.ultimaCopia ? 'ultima copia ' + data(L.imp.ultimaCopia) : 'nessuna copia finora'), righe: () => [
       riga({ testo: 'Spazio usato', sotto: docs === 1 ? '1 documento su questo dispositivo' : docs + ' documenti su questo dispositivo', destra: el('span.valore', { testo: peso(sp.usato) }) }),
@@ -150,12 +179,14 @@ async function sezioni() {
       riga({ testo: 'Esporta tutto', sotto: L.imp.ultimaCopia ? 'Ultima copia: ' + data(L.imp.ultimaCopia) : 'Nessuna copia finora', destra: azione('Esporta', esportaTutto) }),
       riga({ testo: 'Importa una copia', sotto: 'Unisci o Sostituisci', destra: azione('Scegli', scegliCopia) }),
       riga({ testo: 'Svuota il cestino', sotto: cest === 1 ? '1 documento' : cest + ' documenti', destra: azione('Svuota', async () => { await svuotaCestino(); ridisegna(); }) })] },
-    { id: 'guida', titolo: 'Guida', icona: 'guida', riassunto: 'A cosa serve, come funziona, attenzione', righe: () => GUIDA.map(([t, s]) => riga({ testo: t, sotto: s, paragrafo: true })) },
+    { id: 'guida', titolo: 'Guida', icona: 'guida', riassunto: 'Come funziona e domande frequenti', righe: () => [
+      riga({ testo: 'Guida', sotto: 'Come funziona plico, passo per passo', destra: azione('Apri', () => vai('#guida')) }),
+      riga({ testo: 'Domande frequenti', sotto: 'Copie dei file, formati, sincronizzazione', destra: azione('Apri', () => vai('#guida-domande')) })] },
     { id: 'info', titolo: 'Informazioni', icona: 'info', riassunto: 'Versione e licenze', righe: () => [
       riga({ testo: 'Versione', destra: el('span.valore', { testo: VERSIONE }) }),
       riga({ testo: 'Licenze', sotto: 'pdf.js (Apache 2.0), perfect-freehand (MIT), caratteri (OFL)', destra: azione('Apri', () => foglio({ titolo: 'Licenze', contenuto: el('p', { style: { margin: 0, whiteSpace: 'pre-line', fontSize: '14px', lineHeight: '1.5' }, testo: LICENZE }), azioni: [{ testo: 'Chiudi', fai: c => c() }] })) })] }
   ];
-  return lista;
+  return lista.filter(Boolean);
 }
 let radice = null;
 export async function mostraImpostazioni(sezione) {
@@ -182,3 +213,17 @@ export async function mostraImpostazioni(sezione) {
 }
 function ridisegna() { if (radice?.isConnected) mostraImpostazioni(); }
 export const ridisegnaImpostazioni = () => ridisegna();
+
+// ---------- Guida, pagina a parte (2.3) ----------
+export function mostraGuida(punto) {
+  const colonna = el('div.colonna.guida');
+  colonna.append(el('section.sezione.testo-guida', null, ...GUIDA.map(([t, x]) => el('div.voce-guida', null, el('h2', { testo: t }), el('p', { testo: x })))));
+  colonna.append(el('h2.titolo-domande', { id: 'domande', testo: 'Domande frequenti' }));
+  colonna.append(el('section.sezione.domande', null, ...DOMANDE.map(([d, r]) => el('details.domanda', null, el('summary', { testo: d }), el('p', { testo: r })))));
+  colonna.append(el('p.firma-app', null, 'plico ' + VERSIONE + ' - by ', el('b', { testo: 'nautargo' })));
+  const corpo = el('div.corpo', null, colonna);
+  radice = el('div.impostazioni.pagina-guida', null, el('header.testa-doc', null, bottoneIcona('indietro', 'Torna indietro', () => indietro()), el('h1', { testo: 'Guida' })), corpo);
+  $('#app').replaceChildren(radice);
+  if (punto === 'domande') { radice.querySelector('#domande')?.scrollIntoView({ block: 'start' }); radice.querySelector('details.domanda')?.setAttribute('open', ''); }
+  document.title = 'Guida - plico';
+}

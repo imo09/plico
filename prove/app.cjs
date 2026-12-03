@@ -54,9 +54,9 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
   let docProva = null, fileEsportato = null, zipCopia = null;
   const { c, p } = await nuovaPagina(browser);
 
-  await prova('costruzione: index.html sotto 0,40 MB, senza indirizzi esterni', async () => {
+  await prova('costruzione: index.html sotto 0,60 MB, senza indirizzi esterni', async () => {
     const t = fs.readFileSync(path.join(RADICE, 'index.html'), 'utf8');
-    vero(Buffer.byteLength(t) < 0.4 * 1048576, 'index.html pesa ' + Buffer.byteLength(t));
+    vero(Buffer.byteLength(t) < 0.6 * 1048576, 'index.html pesa ' + Buffer.byteLength(t));
     const esterni = (t.match(/https?:\/\/[a-z0-9.-]+/gi) || []).filter(u => !/www\.w3\.org|dropbox(api)?\.com/.test(u));
     vero(!esterni.length, 'indirizzi esterni: ' + esterni.join(', '));
   });
@@ -161,6 +161,7 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
       for (const y0 of [60, 100]) { ev('pointerdown', 30, y0); for (let i = 1; i < 20; i++) ev('pointermove', 30 + i * 10, y0 + (i % 3) * 8); ev('pointerup', 230, y0); } });
     await p.getByRole('button', { name: 'Inserisci', exact: true }).click();
     await p.waitForSelector('text=Firma inserita'); await p.waitForTimeout(500);
+    vero(/^#doc-/.test(await p.evaluate(() => location.hash)) && await p.isVisible('.documento'), 'dopo la firma non sono più nel documento: ' + await p.evaluate(() => location.hash));
     const s = await segniInArchivio(p, docProva);
     vero(s.some(x => x.tipo === 'immagine'), 'immagine mancante');
     const g = s.filter(x => x.gruppo && !x.eliminato); vero(g.length === 2 && g[0].gruppo === g[1].gruppo, 'firma: ' + JSON.stringify(g));
@@ -221,7 +222,7 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
   });
   await prova('pannello Pagine: elimina una pagina, Annulla la rimette', async () => {
     await p.goto(URL0 + '#doc-' + docProva); await attendiDocumento(p);
-    await p.click('.testa-doc [aria-label="Altre azioni"]'); await p.getByRole('menuitem', { name: 'Pagine' }).click();
+    await p.click('.testa-doc [aria-label="Altre azioni"]'); await p.getByRole('menuitem', { name: 'Pagine', exact: true }).click();
     await p.waitForSelector('.griglia-pagine');
     await p.click('[aria-label="Azioni per la pagina 2"]'); await p.getByRole('menuitem', { name: 'Elimina la pagina' }).click();
     await p.waitForFunction(() => document.querySelector('.indicatore')?.textContent.includes('/ 3'), null, { timeout: 15000 });
@@ -271,12 +272,13 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
   await prova('documento vuoto a righe, Aggiungi pagina, si apre in Scrittura', async () => {
     await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
     await p.click('.tondo.piu'); await p.getByRole('menuitem', { name: 'Nuovo documento vuoto' }).click();
-    await p.getByRole('button', { name: /A righe/ }).click();
+    await p.waitForSelector('.foglio-sfondo'); await p.click('.tessera-modello[title="Righe"]'); await p.getByRole('button', { name: 'Crea', exact: true }).click();
     await attendiDocumento(p);
     vero(await p.isVisible('.barra-strumenti'), 'non in Scrittura');
     await p.keyboard.press('p');
     await tratto(p, zigzag(0.2, 0.2)); await p.waitForTimeout(500);
-    await p.click('.testa-doc [aria-label="Altre azioni"]'); await p.getByRole('menuitem', { name: 'Aggiungi pagina' }).click();
+    await p.click('.testa-doc [aria-label="Altre azioni"]'); await p.getByRole('menuitem', { name: 'Aggiungi pagine o documenti' }).click();
+    await p.click('.voce-inserisci >> text=Pagine vuote'); await p.waitForSelector('.foglio-sfondo'); await p.getByRole('button', { name: 'Aggiungi', exact: true }).click();
     await p.waitForFunction(() => document.querySelector('.indicatore')?.textContent.includes('/ 2'), null, { timeout: 10000 });
     const s = await segniInArchivio(p, await docAperto(p));
     vero(s.length === 1, 'segni dopo Aggiungi pagina: ' + s.length);
@@ -305,6 +307,162 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
     await p.reload(); await p.waitForSelector('.libreria', { timeout: 10000 });
     await p.click('.scheda >> text=Documento di prova'); await attendiDocumento(p);
     await c.setOffline(false);
+  });
+  // ---------- 2.3 ----------
+  const tutteLeSchede = p => p.evaluate(() => new Promise(ok => { const r = indexedDB.open('plico'); r.onsuccess = () => { const t = r.result.transaction('documenti').objectStore('documenti').getAll(); t.onsuccess = () => { ok(t.result); r.result.close(); }; }; }));
+  const tuttiISegni = (p, doc) => p.evaluate(doc => new Promise(ok => { const r = indexedDB.open('plico'); r.onsuccess = () => { const t = r.result.transaction('segni').objectStore('segni').index('doc').getAll(doc); t.onsuccess = () => { ok(t.result.map(x => ({ id: x.id, colore: x.colore, strumento: x.strumento, eliminato: x.eliminato }))); r.result.close(); }; }; }), doc);
+  const menuDoc = async (p, voce) => { await p.click('.testa-doc [aria-label="Altre azioni"]'); await p.getByRole('menuitem', { name: voce, exact: true }).click(); };
+  const cartellaProve = fs.mkdtempSync(path.join(require('os').tmpdir(), 'plico-23-'));
+  const { creaZip } = await import(path.join(RADICE, 'src/42-zip.js'));
+  const testo = t => new TextEncoder().encode(t);
+  const epub = await creaZip([
+    { nome: 'mimetype', dati: testo('application/epub+zip') },
+    { nome: 'META-INF/container.xml', dati: testo('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>') },
+    { nome: 'OEBPS/content.opf', dati: testo('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Libro di prova</dc:title></metadata><manifest><item id="c1" href="cap1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="cap2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>') },
+    { nome: 'OEBPS/cap1.xhtml', dati: testo('<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Capitolo primo</h1>' + '<p>Perché la città è così bella? Un paragrafo con <i>corsivo</i> e <b>grassetto</b>, lungo abbastanza da andare a capo più volte nella pagina.</p>'.repeat(12) + '</body></html>') },
+    { nome: 'OEBPS/cap2.xhtml', dati: testo('<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Capitolo secondo</h1><ul><li>uno</li><li>due</li></ul><blockquote>Una citazione.</blockquote></body></html>') }]);
+  const fEpub = path.join(cartellaProve, 'libro.epub'); fs.writeFileSync(fEpub, Buffer.from(await epub.arrayBuffer()));
+  const fMd = path.join(cartellaProve, 'note.md'); fs.writeFileSync(fMd, '# Note di riunione\n\n- primo punto\n- secondo punto\n\nTesto **importante** con un € e una *parola*.\n');
+  const cbz = await creaZip([{ nome: '01.png', dati: fs.readFileSync(path.join(RADICE, 'icone/icona-512.png')) }, { nome: '02.png', dati: fs.readFileSync(path.join(RADICE, 'icone/icona-192.png')) }]);
+  const fCbz = path.join(cartellaProve, 'fumetto.cbz'); fs.writeFileSync(fCbz, Buffer.from(await cbz.arrayBuffer()));
+
+  await prova('ePub convertito in PDF: si apre e il testo si cerca', async () => {
+    await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.testata .importa')]); await fc.setFiles(fEpub);
+    await p.waitForSelector('text=Importato: libro', { timeout: 20000 });
+    await p.click('.scheda >> text=libro'); await attendiDocumento(p);
+    const s = (await tutteLeSchede(p)).find(x => x.nome === 'libro');
+    vero(s && s.formato === 'epub' && s.pagine >= 2, 'scheda: ' + JSON.stringify(s && { formato: s.formato, pagine: s.pagine }));
+    if (await p.isVisible('.barra-strumenti')) await p.click('[aria-label="Leggi"]');
+    await p.keyboard.press('Control+f'); await p.keyboard.type('città');
+    await p.waitForFunction(() => /di \d+/.test(document.querySelector('.barra-cerca .esito')?.textContent || ''), null, { timeout: 8000 });
+    await p.keyboard.press('Escape');
+  });
+  await prova('più file insieme: ordine scelto e un solo documento (ePub, fumetto, Markdown)', async () => {
+    await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.testata .importa')]); await fc.setFiles([fEpub, fMd, fCbz]);
+    await p.waitForSelector('.foglio-ordina');
+    await p.getByRole('radio', { name: 'Un solo documento' }).click();
+    await p.click('.riga-ordina:nth-child(3) [aria-label="Sposta su"]');   // fumetto prima delle note
+    await p.fill('.foglio-ordina input[aria-label="Nome del documento unito"]', 'Raccolta');
+    await p.click('.foglio-ordina .btn.primario');
+    await attendiDocumento(p);
+    const s = (await tutteLeSchede(p)).find(x => x.nome === 'Raccolta');
+    const libro = (await tutteLeSchede(p)).find(x => x.nome === 'libro');
+    vero(s && s.origine === 'unito' && s.pagine === libro.pagine + 2 + 1, 'unito: ' + JSON.stringify(s && { origine: s.origine, pagine: s.pagine }) + ' libro ' + libro.pagine);
+  });
+  await prova('schermo intero in lettura e in scrittura', async () => {
+    await p.goto(URL0 + '#doc-' + docProva); await attendiDocumento(p);
+    if (await p.isVisible('.barra-strumenti')) await p.click('[aria-label="Leggi"]');
+    await p.keyboard.press('f'); await p.waitForSelector('.documento.intero');
+    vero(!(await p.isVisible('.testa-doc')), 'la testata si vede ancora');
+    await p.keyboard.press('Escape'); await p.waitForSelector('.documento:not(.intero)');
+    await p.getByRole('button', { name: 'Scrivi', exact: true }).click(); await p.waitForSelector('.barra-strumenti:not([hidden])');
+    await menuDoc(p, 'Schermo intero'); await p.waitForSelector('.documento.intero');
+    vero(await p.isVisible('.barra-strumenti'), 'in scrittura la barra deve restare');
+    await p.click('.esci-intero'); await p.waitForSelector('.documento:not(.intero)');
+  });
+  await prova('tavolozza: scelgo colore e spessore, il tocco sulla pagina chiude e scrive con il colore nuovo', async () => {
+    await p.keyboard.press('p');
+    await p.click('.barra-strumenti button[aria-label^="Tavolozza"]'); await p.waitForSelector('.tavolozza');
+    await p.click('.tavolozza .tinta[aria-label="Ruggine"]');
+    await p.click('.tavolozza [aria-label="Spessore 4 di 5"]');
+    vero(await p.isVisible('.tavolozza'), 'la tavolozza si è chiusa da sola');
+    const prima = (await tuttiISegni(p, docProva)).map(x => x.id);
+    await tratto(p, zigzag(0.3, 0.45)); await p.waitForTimeout(600);
+    vero(!(await p.isVisible('.tavolozza')), 'la tavolozza è ancora aperta');
+    const nuovo = (await tuttiISegni(p, docProva)).find(x => !prima.includes(x.id));
+    vero(nuovo && nuovo.colore === '#B4544A', 'segno nuovo: ' + JSON.stringify(nuovo));
+  });
+  await prova('tasto della penna premuto sopra lo schermo: il tratto successivo cancella', async () => {
+    const vivi = async () => (await tuttiISegni(p, docProva)).filter(x => !x.eliminato).length;
+    const n0 = await vivi();
+    await p.evaluate(() => { const c = document.querySelector('.visore'), r = c.getBoundingClientRect();
+      c.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, pointerType: 'pen', pressure: 0, buttons: 2, button: -1, clientX: r.left + 300, clientY: r.top + 300, bubbles: true })); });
+    await tratto(p, [[0.25, 0.42], [0.3, 0.45], [0.35, 0.48], [0.4, 0.5]]);
+    await p.evaluate(() => { const c = document.querySelector('.visore'), r = c.getBoundingClientRect();
+      c.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, pointerType: 'pen', pressure: 0, buttons: 0, button: -1, clientX: r.left + 300, clientY: r.top + 300, bubbles: true })); });
+    await p.waitForTimeout(600);
+    vero(await vivi() < n0, 'nessun segno cancellato: ' + n0 + ' -> ' + await vivi());
+  });
+  await prova('Indietro subito dopo la penna non esce dal documento', async () => {
+    await tratto(p, zigzag(0.2, 0.7));
+    await p.evaluate(() => history.back()); await p.waitForTimeout(600);
+    vero(/^#doc-/.test(await p.evaluate(() => location.hash)) && await p.isVisible('.barra-strumenti'), 'uscito: ' + await p.evaluate(() => location.hash));
+    await p.waitForTimeout(1600);
+    await p.evaluate(() => history.back()); await p.waitForTimeout(600);
+    vero(/^#doc-/.test(await p.evaluate(() => location.hash)) && !(await p.isVisible('.barra-strumenti')), 'Indietro in Scrittura deve tornare in Lettura');
+    await p.evaluate(() => history.back());
+    await p.waitForFunction(id => location.hash !== '#doc-' + id, docProva, { timeout: 8000 });
+  });
+  await prova('sfondo quadretti su tutto il documento, poi 2 pagine inserite dalla libreria', async () => {
+    await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
+    await p.click('.tondo.piu'); await p.getByRole('menuitem', { name: 'Nuovo documento vuoto' }).click();
+    await p.waitForSelector('.foglio-sfondo'); await p.click('.tessera-modello[title="Puntini"]'); await p.getByRole('button', { name: 'Crea', exact: true }).click();
+    await attendiDocumento(p);
+    const id = await docAperto(p);
+    await menuDoc(p, 'Sfondo del foglio'); await p.waitForSelector('.foglio-sfondo');
+    await p.click('.tessera-modello[title="Quadretti"]'); await p.getByRole('radio', { name: 'Tutto il documento' }).click();
+    await p.getByRole('button', { name: 'Applica', exact: true }).click();
+    await p.waitForSelector('text=Sfondo cambiato', { timeout: 10000 });
+    let s = (await tutteLeSchede(p)).find(x => x.id === id);
+    vero(s.sfondi?.[0]?.motivo === 'quadretti', 'sfondo: ' + JSON.stringify(s.sfondi));
+    await menuDoc(p, 'Aggiungi pagine o documenti');
+    await p.click('.voce-inserisci >> text=Un documento della libreria');
+    await p.fill('.sceglie-libreria input[type="search"]', 'prova');
+    await p.click('.riga-libreria >> text=prova'); await p.fill('.sceglie-libreria .intervallo', '1-2');
+    await p.getByRole('button', { name: 'Inserisci', exact: true }).click();
+    await p.waitForFunction(() => document.querySelector('.indicatore')?.textContent.includes('/ 3'), null, { timeout: 15000 });
+    s = (await tutteLeSchede(p)).find(x => x.id === id);
+    vero(s.pagine === 3 && s.sfondi[0]?.motivo === 'quadretti' && !s.sfondi[1] && !s.sfondi[2], 'dopo inserimento: ' + JSON.stringify({ pagine: s.pagine, sfondi: s.sfondi }));
+  });
+  await prova('cartella con icona scelta', async () => {
+    await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
+    await p.click('.tondo.piu'); await p.getByRole('menuitem', { name: 'Nuova cartella' }).click();
+    await p.waitForSelector('.foglio input.campo'); await p.fill('.foglio input.campo', 'Studio'); await p.click('[aria-label="Icona scuola"]'); await p.getByRole('button', { name: 'Crea', exact: true }).click();
+    await p.waitForTimeout(400);
+    const c = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('plico'); r.onsuccess = () => { const t = r.result.transaction('cartelle').objectStore('cartelle').getAll(); t.onsuccess = () => { ok(t.result.find(x => x.nome === 'Studio')); r.result.close(); }; }; }));
+    vero(c?.icona === 'c-scuola', 'cartella: ' + JSON.stringify(c));
+  });
+  await prova('Guida in una pagina a parte, con le domande frequenti', async () => {
+    await p.goto(URL0 + '#impostazioni'); await p.waitForSelector('.impostazioni');
+    await p.click('#sezione-guida .btn >> text=Apri'); await p.waitForSelector('.pagina-guida');
+    vero(await p.isVisible('text=Se cancello il file originale'), 'domanda sulle copie mancante');
+    await p.click('[aria-label="Torna indietro"]'); await p.waitForSelector('.impostazioni:not(.pagina-guida)');
+  });
+  await prova('tablet: pressione lunga sceglie (senza annullarsi), tocco aggiunge, trascino sulla cartella', async () => {
+    const { c: ct, p: pt } = await nuovaPagina(browser, { viewport: { width: 900, height: 1200 }, hasTouch: true });
+    await pt.goto(URL0 + '#libreria'); await pt.waitForSelector('.libreria');
+    const [fc] = await Promise.all([pt.waitForEvent('filechooser'), pt.click('.testata .importa')]); await fc.setFiles([path.join(RADICE, 'esempi/prova.pdf'), fMd]);
+    await pt.waitForSelector('.foglio-ordina'); await pt.click('.foglio-ordina .btn.primario');
+    await pt.waitForFunction(() => document.querySelectorAll('.scheda').length === 2, null, { timeout: 15000 });
+    await pt.click('.tondo.piu'); await pt.getByRole('menuitem', { name: 'Nuova cartella' }).click();
+    await pt.waitForSelector('.foglio input.campo'); await pt.fill('.foglio input.campo', 'Archivio'); await pt.getByRole('button', { name: 'Crea', exact: true }).click();
+    await pt.waitForSelector('.pannello [data-dove]:not([data-dove=""])');
+    const premi = (sel, i) => pt.evaluate(({ sel, i }) => { const n = document.querySelectorAll(sel)[i], r = n.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 3;
+      n.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 21, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true })); return [x, y]; }, { sel, i });
+    const evento = (tipo, x, y, nodo) => pt.evaluate(({ tipo, x, y, nodo }) => { const t = nodo ? document.querySelectorAll(nodo.sel)[nodo.i] : document.elementFromPoint(x, y);
+      const E = tipo === 'contextmenu' || tipo === 'click' ? PointerEvent : PointerEvent; t.dispatchEvent(new E(tipo, { pointerId: 21, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true })); }, { tipo, x, y, nodo });
+    // pressione lunga, poi il contextmenu tardivo di Android, poi il dito si alza e arriva il clic
+    let [x, y] = await premi('.scheda .apri, .scheda > button', 0);
+    await pt.waitForTimeout(650);
+    await evento('contextmenu', x, y); await evento('pointerup', x, y); await evento('click', x, y);
+    await pt.waitForTimeout(300);
+    vero(await pt.evaluate(() => document.querySelectorAll('.scelto').length) === 1, 'dopo la pressione lunga: ' + await pt.evaluate(() => document.querySelectorAll('.scelto').length));
+    await pt.waitForTimeout(800);
+    await pt.locator('.scheda').nth(1).tap(); await pt.waitForTimeout(300);
+    vero(await pt.evaluate(() => document.querySelectorAll('.scelto').length) === 2, 'il tocco non aggiunge: ' + await pt.evaluate(() => document.querySelectorAll('.scelto').length));
+    // trascino tutti e due sulla cartella del pannello
+    [x, y] = await premi('.scheda .apri, .scheda > button', 0);
+    await pt.waitForTimeout(650);
+    const dest = await pt.evaluate(() => { const r = document.querySelector('.pannello [data-dove]:not([data-dove=""])').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    for (let k = 1; k <= 8; k++) await evento('pointermove', x + (dest[0] - x) * k / 8, y + (dest[1] - y) * k / 8, null);
+    await evento('pointerup', dest[0], dest[1], null);
+    await pt.waitForTimeout(600);
+    const schede = await tutteLeSchede(pt), cart = await pt.evaluate(() => new Promise(ok => { const r = indexedDB.open('plico'); r.onsuccess = () => { const t = r.result.transaction('cartelle').objectStore('cartelle').getAll(); t.onsuccess = () => { ok(t.result[0]); r.result.close(); }; }; }));
+    vero(schede.length === 2 && schede.every(d => d.cartella === cart.id), 'cartelle: ' + JSON.stringify(schede.map(d => d.cartella)) + ' attesa ' + cart.id);
+    vero(!pt.errori.length, pt.errori.join(' / '));
+    await ct.close();
   });
   await prova('nessun errore e nessuna violazione della regola di sicurezza', async () => { vero(!p.errori.length, p.errori.join(' / ')); });
 

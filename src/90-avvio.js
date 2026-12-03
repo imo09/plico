@@ -4,7 +4,7 @@ import { avviso, gestisciPop, segnaRotta, chiudiTuttiLivelli, vai, striscia } fr
 import { apri as apriArchivio, impostazione, imposta, proteggi } from './30-archivio.js';
 import { L, caricaLibreria, mostraVista, importa, puliziaAvvio, ridisegna } from './50-libreria.js';
 import { D, apri, chiudi } from './60-documento.js';
-import { mostraImpostazioni, applicaTema } from './70-impostazioni.js';
+import { mostraImpostazioni, mostraGuida, applicaTema } from './70-impostazioni.js';
 import { avviaSync } from './80-sync.js';
 import { mostraPenna } from './72-penna.js';
 
@@ -17,7 +17,8 @@ function rotta() {
     let m;
     if ((m = /^#doc-([a-z0-9]{8})$/.exec(h))) { await apri(m[1]); return; }
     if (D.aperto) await chiudi();
-    if (h === '#impostazioni' || h === '#guida') { await mostraImpostazioni(h === '#guida' ? 'guida' : undefined); return; }
+    if (h === '#impostazioni') { await mostraImpostazioni(); return; }
+    if (h === '#guida' || h === '#guida-domande') { mostraGuida(h === '#guida-domande' ? 'domande' : null); return; }
     if (h === '#penna') { mostraPenna(); return; }
     if ((m = /^#cartella-([a-z0-9]{8})$/.exec(h))) { await mostraVista('cartella', m[1]); return; }
     if (h === '#preferiti') return mostraVista('preferiti');
@@ -41,11 +42,11 @@ async function arrivi() {
     const file = [];
     for (const k of chiavi) {
       const r = await c.match(k);
-      if (r) file.push(new File([await r.blob()], decodeURIComponent(r.headers.get('X-Nome') || 'Documento.pdf'), { type: 'application/pdf' }));
+      if (r) { const b = await r.blob(); file.push(new File([b], decodeURIComponent(r.headers.get('X-Nome') || 'Documento.pdf'), { type: b.type || r.headers.get('Content-Type') || '' })); }
       await c.delete(k);
     }
-    const fatti = await importa(file, { cartella: null });
-    if (fatti.length === 1) vai('#doc-' + fatti[0].id);
+    const fatti = await importa(file, { cartella: null, chiedi: file.length > 1 });
+    if (fatti?.length === 1) vai('#doc-' + fatti[0].id);
   } catch (e) { console.error(e); avviso('I file condivisi non sono arrivati. Riprova da Condividi.', { durata: 6000 }); }
 }
 function apriCon() {
@@ -53,8 +54,8 @@ function apriCon() {
   window.launchQueue.setConsumer(async p => {
     if (!p.files?.length) return;
     const file = await Promise.all(p.files.map(h => h.getFile()));
-    const fatti = await importa(file, { cartella: null });
-    if (fatti.length === 1) vai('#doc-' + fatti[0].id);
+    const fatti = await importa(file, { cartella: null, chiedi: file.length > 1 });
+    if (fatti?.length === 1) vai('#doc-' + fatti[0].id);
   });
 }
 function trascinamento() {
@@ -63,7 +64,7 @@ function trascinamento() {
   addEventListener('dragenter', e => {
     if (D.aperto || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault(); conta++;
-    if (!velo) { velo = el('div.trascina', { testo: 'Lascia qui i PDF' }); document.body.append(velo); }
+    if (!velo) { velo = el('div.trascina', { testo: 'Lascia qui i documenti' }); document.body.append(velo); }
   });
   addEventListener('dragover', e => { if (velo) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
   addEventListener('dragleave', () => { if (velo && --conta <= 0) togli(); });
@@ -71,7 +72,7 @@ function trascinamento() {
     if (!velo) return;
     e.preventDefault(); togli();
     const f = Array.from(e.dataTransfer.files || []);
-    if (f.length) importa(f);
+    if (f.length) importa(f, { cartella: L.vista === 'cartella' ? L.cartella : null, chiedi: f.length > 1 });
   });
 }
 

@@ -1,14 +1,45 @@
 // Documento: visore pdf.js, Lettura, barra in alto, pagina, ricerca nel testo, menu del documento.
 import { $, el, emetti, ascolta, limita, stretta, rimanda, numero } from './20-base.js';
-import { icona, bottoneIcona, menu, avviso, chiedi, striscia, indietro, vai, chiudiUltimo, livelliAperti } from './25-interfaccia.js';
+import { icona, bottoneIcona, menu, avviso, chiedi, striscia, indietro, vai, chiudiUltimo, livelliAperti, apriLivello } from './25-interfaccia.js';
 import { leggi, scrivi, segniDi, imposta } from './30-archivio.js';
 import { carica, apriDocumento, miniatura } from './40-pdf.js';
-import { pdfVuoto } from './41-vuoto.js';
-import { sha16 } from './20-base.js';
 import { L, salvaScheda, impostaL, rinomina, sposta, preferito, condividi, salvaCopia, dettagli, spostaNelCestino, dimenticaMiniatura } from './50-libreria.js';
 
 // stato del documento aperto. "strumenti" lo registra 65-scrittura.js
-export const D = { aperto: false, scheda: null, segni: [], compito: null, doc: null, v: null, bus: null, contenitore: null, stato: 'lettura', password: null, strumenti: null, miniDaRifare: false, radice: null };
+export const D = { aperto: false, scheda: null, segni: [], compito: null, doc: null, v: null, bus: null, contenitore: null, stato: 'lettura', password: null, strumenti: null, miniDaRifare: false, radice: null, ultimaPenna: -1e9, intero: false };
+
+// ---------- 2.3: la penna e il tasto Indietro ----------
+// Su alcuni tablet Samsung il tasto della S Pen arriva al browser anche come "Indietro": prima chiudeva il documento.
+// Finché un documento è aperto c'è un livello di fondo che intercetta Indietro: se la penna era appena vicina allo schermo
+// lo ignora; altrimenti esce dallo schermo intero, poi da Scrittura, e solo dopo torna alla libreria.
+const pennaRecente = () => performance.now() - D.ultimaPenna < 1500;
+for (const t of ['pointerdown', 'pointermove', 'pointerover', 'pointerup']) addEventListener(t, e => { if (e.pointerType === 'pen') D.ultimaPenna = performance.now(); }, { capture: true, passive: true });
+let guardiaDoc = null;
+function armaGuardiaDoc() {
+  if (guardiaDoc || !D.aperto) return;
+  guardiaDoc = apriLivello(motivo => {
+    guardiaDoc = null;
+    if (motivo !== 'indietro' || !D.aperto) return;
+    if (pennaRecente()) { armaGuardiaDoc(); return; }
+    if (D.intero) { schermoIntero(false); armaGuardiaDoc(); return; }
+    if (D.stato === 'scrittura') { impostaStato('lettura', { daUtente: true }); armaGuardiaDoc(); return; }
+    indietro();
+  }, { fondo: true });
+}
+
+// ---------- 2.3: schermo intero, in Lettura e in Scrittura ----------
+export async function schermoIntero(acceso = !D.intero) {
+  if (!D.radice) return;
+  D.intero = acceso;
+  D.radice.classList.toggle('intero', acceso);
+  const b = D.radice.querySelector('.esci-intero'); if (b) b.hidden = !acceso;
+  try {
+    if (acceso && !document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (!acceso && document.fullscreenElement) await document.exitFullscreen();
+  } catch { /* il browser non lo concede: resta la vista senza barre */ }
+  emetti('documento:intero', acceso);
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && D.intero) { D.intero = false; D.radice?.classList.remove('intero'); const b = D.radice?.querySelector('.esci-intero'); if (b) b.hidden = true; } });
 
 const MIN = 0.5, MAX = 5;
 export const stratoLettura = () => D.stato === 'lettura';
@@ -155,7 +186,8 @@ function tasti(e) {
   if (ctrl && (e.key === '+' || e.key === '=')) { e.preventDefault(); ingrandisci(1.1); return; }
   if (ctrl && e.key === '-') { e.preventDefault(); ingrandisci(1 / 1.1); return; }
   if (D.strumenti?.tasto?.(e)) return;
-  if (e.key === 'Escape') { if (chiudiCerca()) { e.preventDefault(); return; } }
+  if (e.key === 'Escape') { if (chiudiCerca()) { e.preventDefault(); return; } if (D.intero) { e.preventDefault(); schermoIntero(false); return; } }
+  if (e.key === 'F11' || ((e.key === 'f' || e.key === 'F') && D.stato === 'lettura' && !ctrl && !e.altKey)) { e.preventDefault(); schermoIntero(); return; }
   if (ctrl || e.altKey) return;
   const c = D.contenitore, h = c.clientHeight;
   const passi = { ArrowDown: 60, ArrowUp: -60, PageDown: h * 0.9, PageUp: -h * 0.9, ' ': e.shiftKey ? -h * 0.9 : h * 0.9 };
@@ -174,7 +206,9 @@ function menuAperto(ancora) {
     { testo: 'Cerca nel testo', icona: 'lente', fai: cerca },
     { testo: 'Vai alla pagina', icona: 'vai', valore: D.v ? D.v.currentPageNumber + ' di ' + D.doc.numPages : '', fai: vaiAPagina },
     { testo: 'Pagine', icona: 'pagine', fai: () => emetti('azione:pagine') },
-    s.origine === 'vuoto' ? { testo: 'Aggiungi pagina', icona: 'piu', fai: aggiungiPagina } : null,
+    { testo: 'Aggiungi pagine o documenti', icona: 'inserisci', fai: () => emetti('azione:inserisci', { dopo: (D.v?.currentPageNumber || 1) - 1 }) },
+    { testo: 'Sfondo del foglio', icona: 'sfondo', fai: () => emetti('azione:sfondo') },
+    { testo: D.intero ? 'Esci dallo schermo intero' : 'Schermo intero', icona: D.intero ? 'finestra' : 'schermo', fai: () => schermoIntero() },
     { separatore: true },
     { testo: 'Rinomina', icona: 'rinomina', fai: rinominaAperto },
     { testo: 'Sposta in una cartella', icona: 'cartella', fai: () => sposta(s) },
@@ -190,17 +224,6 @@ function menuAperto(ancora) {
 }
 async function condividiAperto() { await D.strumenti?.salvaOra(); condividi(D.scheda, D.password); }
 async function rinominaAperto() { if (await rinomina(D.scheda)) { D.radice.querySelector('.titolo').textContent = D.scheda.nome; document.title = D.scheda.nome + ' - plico'; } }
-async function aggiungiPagina() {   // solo per i documenti vuoti: si rigenera l'originale con una pagina in più (punto 134)
-  const s = D.scheda, n = (D.doc?.numPages || s.pagine || 1) + 1;
-  const bytes = pdfVuoto(n, s.stile || 'bianco'), base = new Blob([bytes], { type: 'application/pdf' });
-  await D.strumenti?.salvaOra();
-  await scrivi('basi', base, s.id);
-  s.pagine = n; s.peso = base.size; s.impronta = await sha16(bytes); s.pagina = n;
-  await salvaScheda(s);
-  await apri(s.id, { ricarica: true });
-  avviso('Pagina aggiunta');
-}
-
 // ---------- apertura e chiusura ----------
 export async function apri(idd, { ricarica = false } = {}) {
   if (D.aperto && D.scheda?.id === idd && !ricarica) return;
@@ -220,8 +243,11 @@ export async function apri(idd, { ricarica = false } = {}) {
   const testa = el('header.testa-doc', null,
     bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), titoli,
     el('button.indicatore', { type: 'button', onclick: vaiAPagina, testo: '- / -' }),
-    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
-  D.radice = el('div.documento', null, testa, zona);
+    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
+  const esciIntero = el('button.esci-intero', { type: 'button', 'aria-label': 'Esci dallo schermo intero', title: 'Esci dallo schermo intero (Esc)', hidden: true, onclick: () => schermoIntero(false) }, icona('finestra'));
+  zona.append(esciIntero);
+  D.radice = el('div.documento' + (D.intero ? '.intero' : ''), null, testa, zona);
+  if (D.intero) esciIntero.hidden = false;
   D.contenitore = contenitore;
   $('#app').replaceChildren(D.radice);
   document.title = s.nome + ' - plico';
@@ -257,12 +283,14 @@ export async function apri(idd, { ricarica = false } = {}) {
     zona.querySelector('.copertura')?.remove();
   });
   D.bus.on('pagechanging', () => { aggiornaIndicatore(); salvaPosizione(); });
+  new ResizeObserver(() => { const v = D.v; if (v && ['auto', 'page-width', 'page-fit'].includes(v.currentScaleValue)) v.currentScaleValue = v.currentScaleValue; }).observe(contenitore);
   D.bus.on('updatefindmatchescount', esitoRicerca);
   D.bus.on('updatefindcontrolstate', esitoRicerca);
   D.bus.on('pagerendered', e => D.strumenti?.paginaPronta(e));
   D.bus.on('scalechanging', () => D.strumenti?.scalaCambiata?.());
   D.v.setDocument(D.doc); link.setDocument(D.doc); trova.setDocument(D.doc);
   gestoLettura(contenitore); sentePenna(contenitore);
+  contenitore.addEventListener('contextmenu', e => { if (e.pointerType === 'pen' || pennaRecente()) e.preventDefault(); });   // tasto della penna: niente menu del browser
   D.strumenti?.prepara(zona);
 
   // se il numero di pagine non era noto (PDF protetto importato), ora lo è
@@ -274,6 +302,7 @@ export async function apri(idd, { ricarica = false } = {}) {
   const inScrittura = L.apriInScrittura === s.id || (L.imp.haPenna && !L.imp.letturaScelta);
   L.apriInScrittura = null;
   await impostaStato(inScrittura ? 'scrittura' : 'lettura');
+  armaGuardiaDoc();
   emetti('documento:aperto', { id: s.id });
 }
 
@@ -281,6 +310,8 @@ export async function chiudi({ silenzioso = false } = {}) {
   if (!D.aperto && !D.compito) return;
   const s = D.scheda, password = D.password;
   chiudiCerca();
+  if (guardiaDoc && !silenzioso) { const g = guardiaDoc; guardiaDoc = null; g(); }   // ricaricando, la guardia resta
+  if (D.intero && !silenzioso) await schermoIntero(false);
   try { await D.strumenti?.chiudi(); } catch (e) { console.error(e); }
   salvaPosizione.subito();
   if (s && D.v) { s.pagina = D.v.currentPageNumber || s.pagina; s.aperto = Date.now(); try { await salvaScheda(s, { metadati: false }); } catch (e) { console.error(e); } }

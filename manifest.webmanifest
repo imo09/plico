@@ -1,7 +1,7 @@
 {
   "name": "plico",
   "short_name": "plico",
-  "description": "Leggi i PDF e scrivici sopra a mano",
+  "description": "Leggi PDF, libri e fumetti e scrivici sopra a mano",
   "lang": "it",
   "dir": "ltr",
   "id": "./",
@@ -11,18 +11,88 @@
   "background_color": "#E9EDEC",
   "theme_color": "#E9EDEC",
   "icons": [
-    { "src": "icone/plico.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icone/icona-maschera-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icone/plico.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icone/icona-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icone/icona-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icone/icona-maschera-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "share_target": {
     "action": "./ricevi",
     "method": "POST",
     "enctype": "multipart/form-data",
-    "params": { "files": [{ "name": "pdf", "accept": ["application/pdf", ".pdf"] }] }
+    "params": {
+      "files": [
+        {
+          "name": "pdf",
+          "accept": [
+            "application/pdf",
+            ".pdf",
+            "application/epub+zip",
+            ".epub",
+            ".fb2",
+            ".cbz",
+            "application/vnd.comicbook+zip",
+            "text/plain",
+            ".txt",
+            "text/markdown",
+            ".md",
+            "image/*"
+          ]
+        }
+      ]
+    }
   },
   "file_handlers": [
-    { "action": "./", "accept": { "application/pdf": [".pdf"] } }
+    {
+      "action": "./",
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ],
+        "application/epub+zip": [
+          ".epub"
+        ],
+        "application/x-fictionbook+xml": [
+          ".fb2"
+        ],
+        "application/vnd.comicbook+zip": [
+          ".cbz"
+        ],
+        "text/markdown": [
+          ".md",
+          ".markdown"
+        ],
+        "text/plain": [
+          ".txt"
+        ],
+        "image/jpeg": [
+          ".jpg",
+          ".jpeg"
+        ],
+        "image/png": [
+          ".png"
+        ],
+        "image/webp": [
+          ".webp"
+        ]
+      }
+    }
   ]
 }
