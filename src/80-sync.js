@@ -190,7 +190,8 @@ async function copiaLocale(s, base, impronta) {
 
 // ---------- sezione nelle Impostazioni (punto 163f) ----------
 sezioniExtra.push(() => {
-  if (!dropboxAcceso()) return null;
+  if (!dropboxAcceso()) return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox in arrivo', righe: () => [
+    el('div.riga-imp.paragrafo', null, el('span.testi', null, el('span', { testo: 'Dropbox' }), el('small', { testo: 'La sincronizzazione con Dropbox è pronta e si attiva con un prossimo aggiornamento, quando l\'app sarà collegata al suo account Dropbox. Intanto usa Esporta tutto e Importa una copia.' })))] };
   const c = Y.conf;
   if (!c?.tokenRinnovo) return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox non collegato', righe: () => [
     el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Collega Dropbox' }), el('small', { testo: 'I documenti vanno nella cartella Applicazioni/plico del tuo Dropbox. Ad app chiusa non si sincronizza nulla.' })),

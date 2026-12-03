@@ -1,6 +1,6 @@
 // Scrittura: tele sopra le pagine, ingressi (penna, dito, mouse), strumenti, annulla, salvataggio dei segni.
 // Testo, Seleziona, evidenziatore agganciato al testo, firma e immagini stanno in 66-strumenti.js e si registrano in EXTRA.
-import { el, limita, stretta, rimanda, id as nuovoId, scarica, nomePulito, ascolta } from './20-base.js';
+import { el, limita, stretta, rimanda, id as nuovoId, scarica, nomePulito, ascolta, numero } from './20-base.js';
 import { icona, bottoneIcona, avviso, striscia, interruttore, livelliAperti, menu } from './25-interfaccia.js';
 import { insieme } from './30-archivio.js';
 import { getStroke } from './35-freehand.js';
@@ -29,7 +29,7 @@ export const nomeColore = h => [...COLORI_PENNA, ...COLORI_EVID].find(c => c[0] 
 export const EXTRA = {};   // strumenti registrati da 66-strumenti.js: testo, seleziona, evidenziaTesto, inserisci
 
 export const S = { attivo: false, tele: new Map(), viva: null, cv: null, zona: null, barra: null, opzioni: null, tratto: null, puntatori: new Map(),
-  ultimaPenna: -1e9, pennaGiu: false, fatti: [], rifatti: [], daSalvare: new Map(), gesto: null, mano: null, inerzia: 0, errore: null };
+  ultimaPenna: -1e9, pennaGiu: false, fatti: [], rifatti: [], daSalvare: new Map(), gesto: null, mano: null, inerzia: 0, errore: null, tastoSospeso: false, gommaAlternata: false };
 
 // ---------- impostazioni degli strumenti ----------
 export const strumento = () => L.imp.strumento || 'penna';
@@ -152,7 +152,22 @@ function disegnaViva() {
 // ---------- ingressi (punti 61-66, 140-142) ----------
 const pennaVicina = () => S.pennaGiu || performance.now() - S.ultimaPenna < 700;
 const scriveIlDito = () => !L.imp.haPenna || !!L.imp.dito;
-function gommaPremuta(e) { return (e.buttons & 32) === 32 || e.button === 5 || (e.pointerType === 'pen' && (e.buttons & 2) === 2); }
+// gomma (2.3): la gomma in fondo alla penna (tasto 5, bit 32) e il tasto laterale (tasto 2, bit 2), anche premuto mentre la penna
+// è sospesa sopra lo schermo. Nelle impostazioni: tieni premuto (predefinito), premi una volta per alternare, oppure nessuna azione.
+const tastoPenna = () => L.imp.tastoPenna || 'gomma';
+const lateralePremuto = e => e.pointerType === 'pen' && ((e.buttons & 2) === 2 || e.button === 2);
+function gommaPremuta(e) {
+  if ((e.buttons & 32) === 32 || e.button === 5) return true;
+  if (e.pointerType !== 'pen') return false;
+  if (tastoPenna() === 'alterna') return S.gommaAlternata;
+  return tastoPenna() === 'gomma' && (lateralePremuto(e) || S.tastoSospeso);
+}
+function sospesa(e) {   // penna vicina allo schermo senza toccarlo: legge il tasto laterale
+  if (e.pointerType !== 'pen' || (e.buttons & 1)) return;
+  const premuto = lateralePremuto(e) || (e.buttons & 32) === 32;
+  if (premuto && !S.tastoSospeso && tastoPenna() === 'alterna') { S.gommaAlternata = !S.gommaAlternata; disegnaBarra(); avviso(S.gommaAlternata ? 'Gomma: tocca i segni da cancellare' : 'Di nuovo ' + NOMI[strumento()].toLowerCase()); }
+  S.tastoSospeso = premuto;
+}
 export function paginaSotto(x, y) {
   const n = document.elementFromPoint(x, y)?.closest?.('.page');
   if (!n || !D.contenitore.contains(n)) return null;
@@ -174,6 +189,7 @@ export const pxPerPunto = t => t.wrap.getBoundingClientRect().width / (t.vp.widt
 function iniziaTratto(e) {
   const p = paginaSotto(e.clientX, e.clientY); if (!p) return;
   const st = gommaPremuta(e) ? 'gomma' : strumento();
+  if (st === 'gomma' && e.pointerType === 'pen') e.preventDefault?.();
   telaDi(p.i);
   if (st === 'evidenziatore' && L.imp.agganciaTesto !== false && EXTRA.evidenziaTesto?.prova(e, p)) { S.tratto = { id: e.pointerId, esterno: EXTRA.evidenziaTesto }; catturaPuntatore(e); return; }
   const k = st === 'evidenziatore' ? 'evidenziatore' : 'penna';
@@ -290,12 +306,12 @@ function giu(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (S.tratto) return;
   const ex = EXTRA[strumento()];
-  if (ex?.giu && !gommaPremuta(e)) { e.preventDefault(); if (ex.giu(e) !== false) catturaPuntatore(e); return; }
+  if (ex?.giu && !gommaPremuta(e) && !(S.gommaAlternata && e.pointerType === 'pen')) { e.preventDefault(); if (ex.giu(e) !== false) catturaPuntatore(e); return; }
   e.preventDefault();
   iniziaTratto(e);
 }
 function muovi(e) {
-  if (e.pointerType === 'pen') S.ultimaPenna = performance.now();
+  if (e.pointerType === 'pen') { S.ultimaPenna = performance.now(); sospesa(e); }
   if (!S.attivo) return;
   if (S.puntatori.has(e.pointerId)) { S.puntatori.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (S.gesto) { muoviGesto(); return; } }
   if (S.mano && S.mano.id === e.pointerId) { muoviMano(e); return; }
@@ -357,7 +373,7 @@ function fineGesto() {   // tocco con due dita: annulla (2.2)
   const g = S.gesto; S.gesto = null;
   if (g && !g.zoom && g.mosso < 12 && performance.now() - g.t0 < 300 && S.fatti.length) { annulla(); avviso('Annullato'); }
 }
-function sopra(e) { if (e.pointerType === 'pen') S.ultimaPenna = performance.now(); }
+function sopra(e) { if (e.pointerType === 'pen') { S.ultimaPenna = performance.now(); if (e.type === 'pointerleave') S.tastoSospeso = false; else sospesa(e); } }
 
 // ---------- annulla e ripeti (punto 145) ----------
 export function registra(op) { S.fatti.push(op); if (S.fatti.length > 200) S.fatti.shift(); S.rifatti = []; disegnaBarra(); }
@@ -431,6 +447,7 @@ export function disegnaBarra() {
   if (L.imp.haPenna) figli.push(el('button.strumento.dito', { type: 'button', 'aria-label': 'Scrivi con il dito', title: 'Scrivi con il dito', 'aria-pressed': String(!!L.imp.dito),
     onclick: async () => { await impostaL('dito', !L.imp.dito); disegnaBarra(); avviso(L.imp.dito ? 'Ora il dito scrive, due dita scorrono' : 'Ora il dito scorre'); } }, icona('dito')), sep());
   figli.push(...PRINCIPALI.map(strum));
+  if (S.gommaAlternata) figli.push(el('button.strumento.gomma-tasto', { type: 'button', 'aria-label': 'Gomma del tasto della penna attiva: tocca per spegnerla', title: 'Gomma del tasto della penna', 'aria-pressed': 'true', onclick: () => { S.gommaAlternata = false; disegnaBarra(); } }, icona('gomma')));
   if (stretto) {   // sul telefono: uno spazio per gli altri strumenti
     const altro = ALTRI.includes(st);
     figli.push(el('button.strumento', { type: 'button', 'aria-label': altro ? NOMI[st] + ', altri strumenti' : 'Altri strumenti', 'aria-pressed': String(altro),
@@ -444,8 +461,8 @@ export function disegnaBarra() {
   if (conColore) {
     const lista = recenti()[k] || [attuale];
     const rapidi = stretto || innerHeight < 900 ? [attuale] : (lista.includes(attuale) ? lista : [attuale, ...lista]).slice(0, 3);   // schermi bassi: solo il colore attuale
-    for (const h of rapidi) figli.push(el('button.strumento.colore', { type: 'button', 'aria-label': 'Colore ' + nomeColore(h), 'aria-pressed': String(h === attuale),
-      onclick: () => (stretto ? (S.opzioni ? chiudiOpzioni() : apriOpzioni()) : scegliColore(h)) }, el('span.punto-colore' + (h === attuale ? '.on' : ''), { style: { background: h } })));
+    for (const h of rapidi) figli.push(el('button.strumento.colore', { type: 'button', 'aria-label': h === attuale ? 'Tavolozza: colore ' + nomeColore(h) : 'Colore ' + nomeColore(h), title: h === attuale ? 'Tavolozza' : nomeColore(h), 'aria-pressed': String(h === attuale),
+      onclick: () => (h === attuale || stretto ? (S.opzioni ? chiudiOpzioni() : apriOpzioni()) : scegliColore(h)) }, el('span.punto-colore' + (h === attuale ? '.on' : ''), { style: { background: h } })));
     if (!stretto) {
       const testo = st === 'testo', sp = testo ? corpo() : spessori()[k === 'evidenziatore' ? 'evidenziatore' : 'penna'];
       const alto = testo ? sp / 3 : k === 'evidenziatore' ? sp / 3 : sp * 1.3;
@@ -459,22 +476,49 @@ export function disegnaBarra() {
   figli.push(a, r, sep(), el('button.strumento', { type: 'button', 'aria-label': 'Leggi', title: 'Leggi (Esc)', onclick: () => impostaStato('lettura', { daUtente: true }) }, icona('libro')));
   b.replaceChildren(...figli);
 }
+// tavolozza (2.3): colori, colori personali, spessore con anteprima del tratto. Resta aperta mentre scegli;
+// tocca la pagina e si chiude, e il tratto parte già con il colore e lo spessore nuovi.
+const personali = k => (L.imp.coloriPersonali || {})[k] || [];
+async function aggiungiPersonale(hex) {
+  const k = chiaveColore(), tutti = { ...(L.imp.coloriPersonali || {}) };
+  tutti[k] = [hex, ...(tutti[k] || []).filter(x => x !== hex)].slice(0, 6);
+  await impostaL('coloriPersonali', tutti);
+  await scegliColore(hex);
+}
+function campioneTratto(colore, spessore, ev) {   // anteprima del tratto con lo spessore scelto
+  const w = 220, h = 44, d = Math.min(2, devicePixelRatio || 1), c = el('canvas.campione', { width: w * d, height: h * d, style: { width: w + 'px', height: h + 'px' }, 'aria-hidden': 'true' });
+  const ctx = c.getContext('2d'), pts = [];
+  for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push([14 + t * (w - 28), h / 2 + Math.sin(t * Math.PI * 2) * (h / 2 - 12), ev ? 0.5 : 0.35 + 0.5 * Math.sin(t * Math.PI)]); }
+  const o = getStroke(pts, { size: (ev ? 1 : 0.755) * spessore * 1.6, thinning: ev ? 0 : 0.63, smoothing: 0.5, streamline: 0.15, simulatePressure: false, last: true });
+  ctx.scale(d, d); ctx.globalAlpha = ev ? 0.75 : 1; ctx.fillStyle = colore; ctx.beginPath(); o.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill();
+  return c;
+}
 export function apriOpzioni() {
   chiudiOpzioni();
   const st = strumento(), k = chiaveColore(), attuale = colori()[k];
-  const o = el('div.opzioni', { role: 'dialog', 'aria-label': 'Opzioni: ' + NOMI[st] }, el('h3', { testo: NOMI[st] }), el('p', { testo: SPIEGA[st] }));
-  const tinte = (lista, scelto) => el('div.fila', { role: 'group', 'aria-label': 'Colore' }, lista.map(([h, n]) =>
-    el('button.tinta', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String(h === scelto), onclick: () => scegliColore(h) }, el('span.punto-colore' + (h === scelto ? '.on' : ''), { style: { background: h } }))));
+  const o = el('div.opzioni.tavolozza', { role: 'dialog', 'aria-label': 'Tavolozza: ' + NOMI[st] }, el('div.testa-tav', null, el('h3', { testo: NOMI[st] }), bottoneIcona('chiudi', 'Chiudi la tavolozza', chiudiOpzioni)), el('p', { testo: SPIEGA[st] }));
+  const tinte = (lista, scelto) => {
+    const pers = personali(k).filter(h => !lista.some(x => x[0].toLowerCase() === h.toLowerCase())).map(h => [h, 'Colore personale ' + h]);
+    return el('div.fila.colori-tav', { role: 'group', 'aria-label': 'Colore' }, [...lista, ...pers].map(([h, n]) =>
+      el('button.tinta', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String(h.toLowerCase() === String(scelto).toLowerCase()), onclick: () => scegliColore(h) }, el('span.punto-colore' + (h.toLowerCase() === String(scelto).toLowerCase() ? '.on' : ''), { style: { background: h } }))),
+      el('label.tinta.libera', { title: 'Altro colore' }, el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(scelto) ? scelto : '#2E5E9E', 'aria-label': 'Altro colore', onchange: e => aggiungiPersonale(e.target.value) }), icona('piu')));
+  };
   if (st === 'penna' || st === 'evidenziatore' || st === 'forma') {
-    const ks = k === 'evidenziatore' ? 'evidenziatore' : 'penna', sp = spessori()[ks];
+    const ks = k === 'evidenziatore' ? 'evidenziatore' : 'penna', sp = spessori()[ks], ev = ks === 'evidenziatore';
+    o.append(campioneTratto(attuale, sp, ev));
+    o.append(tinte(ev ? COLORI_EVID : COLORI_PENNA, attuale));
     if (st === 'forma') o.append(el('div.fila', { role: 'group', 'aria-label': 'Forma' }, FORME.map(([f, n]) =>
       el('button.taglia', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String((L.imp.forma || 'rettangolo') === f), onclick: async () => { await impostaL('forma', f); apriOpzioni(); } }, icona('forma-' + f)))));
     o.append(el('div.fila', { role: 'group', 'aria-label': 'Spessore' }, SPESSORI[ks].map((v, i) => {
-      const d = ks === 'evidenziatore' ? 8 + i * 4 : 4 + i * 3;
+      const d = ev ? 8 + i * 4 : 4 + i * 3;
       return el('button.taglia', { type: 'button', 'aria-label': 'Spessore ' + (i + 1) + ' di 5', 'aria-pressed': String(Math.abs(v - sp) < 0.01), onclick: () => scegliSpessore(v) },
         el('span', { style: { width: d + 'px', height: d + 'px', background: attuale } }));
     })));
-    o.append(tinte(ks === 'evidenziatore' ? COLORI_EVID : COLORI_PENNA, attuale));
+    const [min, max] = ev ? [4, 32] : [0.6, 8];
+    const valore = el('span.valore-cursore', { testo: numero(sp) + ' pt' });
+    o.append(el('div.riga-opz.cursore-tav', null, el('input.cursore', { type: 'range', min, max, step: ev ? 1 : 0.1, value: sp, 'aria-label': 'Spessore preciso',
+      oninput: e => { valore.textContent = numero(+e.target.value) + ' pt'; const c = o.querySelector('.campione'); c?.replaceWith(campioneTratto(attuale, +e.target.value, ev)); },
+      onchange: e => scegliSpessore(+e.target.value) }), valore));
     if (st === 'penna') o.append(el('div.riga-opz', null, el('span', { testo: 'Raddrizza tenendo premuto' }), interruttore(L.imp.raddrizza !== false, 'Raddrizza tenendo premuto', v => impostaL('raddrizza', v))));
     if (st === 'evidenziatore') o.append(
       el('div.riga-opz', null, el('span', { testo: 'Agganciato al testo' }), interruttore(L.imp.agganciaTesto !== false, 'Agganciato al testo', v => impostaL('agganciaTesto', v))),
@@ -486,10 +530,11 @@ export function apriOpzioni() {
     o.append(tinte(COLORI_PENNA, c.colore));
   } else if (st === 'gomma') {
     o.append(el('button.btn', { type: 'button', onclick: cancellaPagina }, icona('cestino'), 'Cancella i segni di questa pagina'));
+    o.append(el('p.nota-tav', { testo: tastoPenna() === 'nessuno' ? 'Il tasto della penna non fa nulla: lo cambi nelle Impostazioni.' : tastoPenna() === 'alterna' ? 'Premi una volta il tasto della penna, vicino allo schermo, per passare alla gomma e tornare indietro.' : 'Con la penna basta tenere premuto il tasto laterale.' }));
   }
   if (!stretta()) {   // accanto allo strumento attivo
     const btn = S.barra.querySelector('[aria-pressed="true"]:not(.dito):not(.colore)');
-    o.style.top = Math.max(16, Math.min((btn ? btn.offsetTop + S.barra.offsetTop - 8 : 16), S.zona.clientHeight - 380)) + 'px';
+    o.style.top = Math.max(16, Math.min((btn ? btn.offsetTop + S.barra.offsetTop - 8 : 16), S.zona.clientHeight - 460)) + 'px';
     o.classList.toggle('sinistra', L.imp.latoBarra === 'sinistra');
   }
   S.zona.append(o); S.opzioni = o;

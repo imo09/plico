@@ -1,10 +1,12 @@
 // Libreria: viste, cartelle, importazione, menu del documento, Cestino, ricerca, ordinamento.
 import { $, el, id as nuovoId, data, peso, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, stretta, scarica, sha16, PESO_MASSIMO, GIORNO, dataFile } from './20-base.js';
-import { icona, marchio, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga } from './25-interfaccia.js';
+import { icona, marchio, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga, apriLivello, ICONE_CARTELLA, segmenti } from './25-interfaccia.js';
 import { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta, tutteImpostazioni } from './30-archivio.js';
 import { potaLapidi } from './37-unione.js';
 import { apriDocumento, miniatura, scomponiBlob, fileDi } from './40-pdf.js';
 import { pdfVuoto } from './41-vuoto.js';
+import { FORMATI, sfondoDi } from './38-sfondi.js';
+import { riconosci, convertiInPdf, senzaEstensione, TIPI_ACCETTATI, NOMI_FORMATO } from './45-converti.js';
 
 export const COLORI_CARTELLA = [
   { id: 'ottone', nome: 'Ottone', colore: '#C99A4E', tinta: '#F3E7D1' },
@@ -17,8 +19,9 @@ export const COLORI_CARTELLA = [
 const colore = c => COLORI_CARTELLA.find(x => x.id === c) || COLORI_CARTELLA[0];
 
 export const TESTI = {
-  nonPdf: 'plico apre solo PDF. Per Word, Excel e PowerPoint esporta in PDF dall\'app che li ha creati, poi condividilo con plico.',
-  illeggibile: 'Questo file non è un PDF leggibile. Non è stato importato.',
+  nonPdf: 'plico non apre file Word, Excel e PowerPoint: esportali in PDF dall\'app che li ha creati, poi condividili con plico.',
+  rar: 'I fumetti CBR e CB7 sono archivi che plico non sa aprire: convertili in CBZ, poi importali.',
+  illeggibile: 'Questo file non si apre: plico legge PDF, EPUB, FB2, fumetti CBZ, immagini, testo, Markdown e HTML. Non è stato importato.',
   troppoGrande: 'Questo PDF pesa più di 200 MB: plico non riesce a gestirlo bene su tutti i dispositivi. Non è stato importato.'
 };
 
@@ -79,33 +82,38 @@ function boxMiniatura(d) {
   return box;
 }
 
-// ---------- importazione ----------
-function eUnPdf(testa) { const s = new TextDecoder('latin1').decode(testa); return s.includes('%PDF-'); }
-async function importaUno(file, cartella) {
-  const nome = nomeSenzaPdf(file.name || 'Documento');
-  if (file.size > PESO_MASSIMO) { avviso(TESTI.troppoGrande, { durata: 7000 }); return null; }
-  const testa = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
-  if (!eUnPdf(testa)) {
-    avviso(/\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf|pages|numbers|key)$/i.test(file.name || '') ? TESTI.nonPdf : TESTI.illeggibile, { durata: 7000 });
-    return null;
-  }
-  const blob = new Blob([file], { type: 'application/pdf' });
-  const sc = await scomponiBlob(blob);
-  const base = sc.base.type === 'application/pdf' ? sc.base : new Blob([sc.base], { type: 'application/pdf' });
-  const impronta = sc.impronta || await sha16(base);
+// ---------- importazione (2.3: altri formati, più file insieme, unione) ----------
+const NON_SUPPORTATI = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf|pages|numbers|key)$/i, ARCHIVI = /\.(cbr|cb7|rar|7z)$/i;
+// un file qualsiasi -> { pdf: Blob, formato, nome }, oppure null dopo aver avvisato
+export async function comePdf(file, { silenzioso = false } = {}) {
+  const nome = senzaEstensione(file.name || 'Documento');
+  if (file.size > PESO_MASSIMO) { if (!silenzioso) avviso(TESTI.troppoGrande, { durata: 7000 }); return null; }
+  const formato = riconosci(file.name || '', new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
+  if (!formato) { if (!silenzioso) avviso(NON_SUPPORTATI.test(file.name || '') ? TESTI.nonPdf : ARCHIVI.test(file.name || '') ? TESTI.rar : TESTI.illeggibile, { durata: 7000 }); return null; }
+  if (formato === 'pdf') return { pdf: file.type === 'application/pdf' && file instanceof Blob ? file : new Blob([file], { type: 'application/pdf' }), formato, nome };
+  try { return { pdf: await convertiInPdf(file, formato), formato, nome }; }
+  catch (e) { console.error(e); if (!silenzioso) avviso('plico non riesce a leggere questo file (' + NOMI_FORMATO[formato] + '): "' + nome + '". Non è stato importato.', { durata: 7000 }); return null; }
+}
+// pagine "di plico" (fogli con sfondo, che si possono cambiare): elenco per pagina, null per le pagine dei PDF importati
+export function sfondiDi(s) {
+  const n = s.pagine || 1;
+  if (Array.isArray(s.sfondi)) return Array.from({ length: n }, (_, i) => s.sfondi[i] ?? null);
+  return s.origine === 'vuoto' ? Array(n).fill(s.stile || 'bianco') : Array(n).fill(null);
+}
+// salva un documento nuovo: base (Blob PDF), segni già con id; ritorna la scheda o null se il PDF non si apre
+export async function salvaNuovo(base, { nome, cartella = null, origine = 'importato', formato = 'pdf', segni: dati = [], stile = null, sfondi = null, impronta = null } = {}) {
   const idd = nuovoId(), ora = Date.now();
-  const segni = sc.segni.map(s => ({ ...s, doc: idd, chiave: idd + ':' + s.id }));
+  const segni = dati.map(s => ({ ...s, doc: idd, chiave: idd + ':' + s.id }));
   let pagine = null, protetto = false, mini = null;
   try {
     const { doc, compito } = await apriDocumento(base);
     try { pagine = doc.numPages; mini = await miniatura(doc, segni); } finally { await compito.destroy(); }
   } catch (e) {
     if (e?.name === 'PasswordException') protetto = true;
-    else { console.error(e); avviso(TESTI.illeggibile, { durata: 6000 }); return null; }
+    else { console.error(e); return null; }
   }
-  const vivi = segni.filter(s => !s.eliminato);
-  const scheda = { id: idd, nome, cartella: cartella || null, preferito: false, origine: 'importato', stile: null, pagine, peso: base.size, impronta, protetto,
-    creato: ora, modificato: ora, aperto: ora, pagina: 1, segniModificato: segni.reduce((m, s) => Math.max(m, s.modificato || 0), 0), conSegni: vivi.length > 0, eliminato: null, rimosso: null };
+  const scheda = { id: idd, nome, cartella: cartella || null, preferito: false, origine, formato, stile, sfondi, pagine, peso: base.size, impronta: impronta || await sha16(base), protetto,
+    creato: ora, modificato: ora, aperto: ora, pagina: 1, segniModificato: segni.reduce((m, s) => Math.max(m, s.modificato || 0), 0), conSegni: segni.some(s => !s.eliminato), eliminato: null, rimosso: null };
   const op = [{ archivio: 'documenti', valore: scheda }, { archivio: 'basi', valore: base, chiave: idd }];
   if (mini) op.push({ archivio: 'miniature', valore: mini, chiave: idd });
   for (const s of segni) op.push({ archivio: 'segni', valore: s });
@@ -114,15 +122,109 @@ async function importaUno(file, cartella) {
   emetti('libreria:cambiata', { doc: idd, metadati: true, nuovo: true });
   return scheda;
 }
-export async function importa(files, { cartella } = {}) {
-  const lista = Array.from(files || []);
+async function importaUno(file, cartella) {
+  const x = await comePdf(file); if (!x) return null;
+  const sc = await scomponiBlob(x.pdf);
+  const base = sc.base.type === 'application/pdf' ? sc.base : new Blob([sc.base], { type: 'application/pdf' });
+  const s = await salvaNuovo(base, { nome: x.nome, cartella, origine: x.formato === 'pdf' ? 'importato' : 'convertito', formato: x.formato, segni: sc.segni, impronta: sc.impronta });
+  if (!s) avviso(TESTI.illeggibile, { durata: 6000 });
+  return s;
+}
+// unisce più documenti in un PDF solo, nell'ordine dato. voci: [{ base: Blob, segni, sfondi, pagine: [indici tenuti] | null, nome }]
+export async function unisciInUno(voci, { nome, cartella = null } = {}) {
+  if (voci.length < 2) throw new Error('Servono almeno due documenti');
+  const aperti = [];
+  try {
+    for (const v of voci) {
+      let a; try { a = await apriDocumento(v.base); } catch (e) { if (e?.name === 'PasswordException') { avviso('"' + v.nome + '" è protetto da password: non si può unire.', { durata: 6000 }); return null; } throw e; }
+      aperti.push(a); v.n = a.doc.numPages;
+    }
+    const info = [], segni = [], sfondi = []; let ofs = 0;
+    for (let i = 0; i < voci.length; i++) {
+      const v = voci[i], tenute = (v.pagine?.length ? v.pagine.filter(k => k >= 0 && k < v.n) : Array.from({ length: v.n }, (_, k) => k)).sort((a, b) => a - b);
+      if (!tenute.length) continue;
+      const esclusi = []; for (let k = 0; k < v.n; k++) if (!tenute.includes(k)) esclusi.push(k);
+      info.push({ document: i === 0 ? null : new Uint8Array(await v.base.arrayBuffer()), ...(esclusi.length ? { excludePages: esclusi } : {}) });
+      const posto = new Map(tenute.map((k, j) => [k, ofs + j]));
+      for (const x of v.segni || []) if (!x.eliminato && posto.has(x.pagina)) { const f = nuovoId(); segni.push({ ...x, id: f, chiave: null, pagina: posto.get(x.pagina), modificato: Date.now() }); }
+      for (const k of tenute) sfondi.push(v.sfondi?.[k] ?? null);
+      ofs += tenute.length;
+    }
+    const bytes = await aperti[0].doc.extractPages(info);
+    const base = new Blob([bytes], { type: 'application/pdf' });
+    return await salvaNuovo(base, { nome, cartella, origine: 'unito', formato: 'pdf', segni, sfondi: sfondi.some(Boolean) ? sfondi : null });
+  } finally { for (const a of aperti) a.compito.destroy().catch(() => {}); }
+}
+// "1-3, 5" -> [0, 1, 2, 4]; vuoto -> null (tutte)
+export function leggiIntervallo(t, n) {
+  t = String(t || '').trim(); if (!t) return null;
+  const out = new Set();
+  for (const p of t.split(/[,;\s]+/)) { const m = /^(\d+)(?:-(\d+))?$/.exec(p); if (!m) return undefined; const a = +m[1], b = m[2] ? +m[2] : a; for (let k = Math.min(a, b); k <= Math.max(a, b); k++) if (k >= 1 && k <= n) out.add(k - 1); }
+  return [...out].sort((a, b) => a - b);
+}
+// finestra per ordinare più documenti prima di importarli o unirli. voci: [{ nome, sotto, pagine? (numero) }]
+// risolve con { voci (nell'ordine scelto, con .intervallo), unisci, nome } oppure null
+export function ordinaElementi(voci, { titolo = 'Importa ' + voci.length + ' documenti', soloUnisci = false, nome = 'Documenti uniti', ok, senzaNome = false } = {}) {
+  return new Promise(risolvi => {
+    let lista = voci.map(v => ({ ...v, intervallo: '' })), unisci = soloUnisci, esito = null, f;
+    const campoNome = el('input.campo', { type: 'text', value: nome, 'aria-label': 'Nome del documento unito', enterkeyhint: 'done' });
+    const corpo = el('div.ordina-file');
+    const disegna = () => {
+      const righe = lista.map((v, i) => el('div.riga-ordina', { role: 'listitem' },
+        el('span.mono.num', { testo: String(i + 1) }),
+        el('span.testi', null, el('b', { testo: v.nome }), el('small', { testo: v.sotto || '' })),
+        unisci && v.pagine > 1 ? el('input.campo.intervallo', { type: 'text', value: v.intervallo, placeholder: 'Tutte', 'aria-label': 'Pagine di ' + v.nome + ', per esempio 1-3, 5', title: 'Pagine da tenere, per esempio 1-3, 5', oninput: e => { v.intervallo = e.target.value; } }) : null,
+        bottoneIcona('su', 'Sposta su', () => { if (i) { [lista[i - 1], lista[i]] = [lista[i], lista[i - 1]]; disegna(); } }),
+        bottoneIcona('giu', 'Sposta giù', () => { if (i < lista.length - 1) { [lista[i + 1], lista[i]] = [lista[i], lista[i + 1]]; disegna(); } }),
+        bottoneIcona('chiudi', 'Togli dall\'elenco', () => { lista.splice(i, 1); if (!lista.length) f.chiudi(); else disegna(); })));
+      const lst = el('div.lista-ordina', { role: 'list' }, righe);
+      corpo.replaceChildren(
+        soloUnisci ? null : segmenti([['separati', 'Documenti separati'], ['unisci', 'Un solo documento']], unisci ? 'unisci' : 'separati', 'Come importare', v => { unisci = v === 'unisci'; disegna(); }),
+        lst,
+        unisci && !senzaNome ? el('label.campo-gruppo', null, el('span.campo-etichetta', { testo: 'Nome del documento' }), campoNome) : null,
+        unisci ? el('p.nota-ordina', { testo: 'Ordina i documenti come devono comparire. Nel campo Pagine puoi tenerne solo alcune, per esempio 1-3, 5. Dopo, da Pagine, sposti o elimini le singole pagine.' }) : el('p.nota-ordina', { testo: 'Ogni file diventa un documento. Scegli "Un solo documento" per unirli in quest\'ordine.' }));
+    };
+    disegna();
+    f = foglio({ titolo, contenuto: corpo, classe: 'foglio-ordina', alChiudere: () => risolvi(esito), azioni: [
+      { testo: 'Annulla', fai: c => c() },
+      { testo: ok || 'Importa', primario: true, fai: c => {
+        if (unisci && lista.length < 2) { avviso('Per unire servono almeno due documenti.'); return; }
+        for (const v of lista) { v.tenute = unisci && v.pagine > 1 ? leggiIntervallo(v.intervallo, v.pagine) : null; if (v.tenute === undefined) { avviso('Pagine di "' + v.nome + '": scrivi per esempio 1-3, 5.'); return; } }
+        esito = { voci: lista, unisci, nome: campoNome.value.trim() || nome }; c();
+      } }] });
+  });
+}
+async function importaUniti(lista, nome, dove) {
+  const attesa = avviso('Unisco ' + lista.length + ' documenti', { durata: 120000 });
+  try {
+    const voci = [];
+    for (const v of lista) {
+      const x = await comePdf(v.file); if (!x) continue;
+      const sc = await scomponiBlob(x.pdf);
+      voci.push({ base: sc.base instanceof Blob ? sc.base : new Blob([sc.base], { type: 'application/pdf' }), segni: sc.segni, nome: x.nome, pagine: v.tenute });
+    }
+    if (voci.length < 2) { attesa.remove(); if (voci.length === 1) { const s = await salvaNuovo(voci[0].base, { nome, cartella: dove, segni: voci[0].segni }); return s ? [s] : []; } return []; }
+    const s = await unisciInUno(voci, { nome, cartella: dove });
+    attesa.remove();
+    if (s) avviso('Documento unito: ' + s.nome);
+    return s ? [s] : [];
+  } catch (e) { attesa.remove(); console.error(e); avviso('plico non riesce a unire questi documenti.', { durata: 6000 }); return []; }
+}
+export async function importa(files, { cartella, chiedi: domanda = false } = {}) {
+  let lista = Array.from(files || []);
   if (!lista.length) return [];
   const dove = cartella !== undefined ? cartella : (L.vista === 'cartella' ? L.cartella : null);
+  if (domanda && lista.length > 1) {
+    const sc = await ordinaElementi(lista.map(f => ({ file: f, nome: senzaEstensione(f.name), sotto: (riconosciNome(f.name)) + ' - ' + peso(f.size), pagine: /\.pdf$/i.test(f.name) ? 999 : 0 })));
+    if (!sc) return [];
+    if (sc.unisci) { const fatti = await importaUniti(sc.voci, sc.nome, dove); if (fatti.length && L.vista === 'cestino') L.vista = 'tutti'; ridisegna(); if (fatti.length === 1) vai('#doc-' + fatti[0].id); return fatti; }
+    lista = sc.voci.map(v => v.file);
+  }
   const fatti = [];
-  const lungo = lista.length > 1 || lista[0].size > 20 * 1048576 ? avviso(lista.length > 1 ? 'Importo ' + lista.length + ' documenti' : 'Importo ' + nomeSenzaPdf(lista[0].name), { durata: 60000 }) : null;
+  const lungo = lista.length > 1 || lista[0].size > 20 * 1048576 || !/\.pdf$/i.test(lista[0].name || '') ? avviso(lista.length > 1 ? 'Importo ' + lista.length + ' documenti' : 'Importo ' + senzaEstensione(lista[0].name), { durata: 120000 }) : null;
   for (const f of lista) {
     try { const s = await importaUno(f, dove); if (s) fatti.push(s); }
-    catch (e) { console.error(e); avviso('plico non riesce a salvare "' + nomeSenzaPdf(f.name) + '" su questo dispositivo. Non è stato importato.', { durata: 7000 }); }
+    catch (e) { console.error(e); avviso('plico non riesce a salvare "' + senzaEstensione(f.name) + '" su questo dispositivo. Non è stato importato.', { durata: 7000 }); }
   }
   lungo?.remove();
   if (fatti.length === 1) avviso('Importato: ' + fatti[0].nome);
@@ -131,26 +233,21 @@ export async function importa(files, { cartella } = {}) {
   ridisegna();
   return fatti;
 }
-export function scegliFile() {
-  const inp = el('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: true, style: { display: 'none' } });
-  inp.addEventListener('change', () => { importa(inp.files); inp.remove(); });
+const riconosciNome = n => { const e = (/\.([a-z0-9]+)$/i.exec(n || '') || [])[1]?.toLowerCase() || ''; return { pdf: 'PDF', epub: 'EPUB', fb2: 'FB2', cbz: 'Fumetto', jpg: 'Immagine', jpeg: 'Immagine', png: 'Immagine', webp: 'Immagine', gif: 'Immagine', txt: 'Testo', md: 'Markdown', html: 'HTML', htm: 'HTML' }[e] || 'File'; };
+export function scegliFile(opz = {}) {
+  const inp = el('input', { type: 'file', accept: TIPI_ACCETTATI, multiple: true, style: { display: 'none' } });
+  inp.addEventListener('change', () => { (opz.dopo || (f => importa(f, { chiedi: true })))(Array.from(inp.files)); inp.remove(); });
   document.body.append(inp); inp.click();
 }
-export async function nuovoVuoto(stile) {
-  const bytes = pdfVuoto(1, stile), base = new Blob([bytes], { type: 'application/pdf' });
-  const idd = nuovoId(), ora = Date.now();
+export async function nuovoVuoto(stile, formato) {
+  stile = stile || L.imp.sfondoNuovo || 'righe'; formato = formato || L.imp.formatoNuovo || 'A4';
+  const misura = FORMATI[formato] || FORMATI.A4, spec = sfondoDi(stile);
+  const bytes = pdfVuoto(1, spec, misura), base = new Blob([bytes], { type: 'application/pdf' });
   const d = new Date(), MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-  let mini = null;
-  try { const { doc, compito } = await apriDocumento(base); try { mini = await miniatura(doc, []); } finally { await compito.destroy(); } } catch (e) { console.error(e); }
-  const scheda = { id: idd, nome: 'Appunti del ' + d.getDate() + ' ' + MESI[d.getMonth()], cartella: L.vista === 'cartella' ? L.cartella : null, preferito: false, origine: 'vuoto', stile,
-    pagine: 1, peso: base.size, impronta: await sha16(bytes), protetto: false, creato: ora, modificato: ora, aperto: ora, pagina: 1, segniModificato: 0, conSegni: false, eliminato: null, rimosso: null };
-  const op = [{ archivio: 'documenti', valore: scheda }, { archivio: 'basi', valore: base, chiave: idd }];
-  if (mini) op.push({ archivio: 'miniature', valore: mini, chiave: idd });
-  await insieme(op);
-  L.docs.set(idd, scheda);
-  emetti('libreria:cambiata', { doc: idd, metadati: true, nuovo: true });
-  L.apriInScrittura = idd;
-  vai('#doc-' + idd);
+  const s = await salvaNuovo(base, { nome: 'Appunti del ' + d.getDate() + ' ' + MESI[d.getMonth()], cartella: L.vista === 'cartella' ? L.cartella : null, origine: 'vuoto', stile: spec, sfondi: [spec] });
+  if (!s) return;
+  L.apriInScrittura = s.id;
+  vai('#doc-' + s.id);
 }
 export async function apriProva() {
   try {
@@ -163,19 +260,12 @@ export async function apriProva() {
 }
 export function menuNuovo(ancora) {
   menu(ancora, [
-    { testo: 'Importa PDF', valore: '', icona: 'importa', fai: scegliFile },
+    { testo: 'Importa documenti', valore: '', icona: 'importa', fai: () => scegliFile() },
     { testo: 'Nuovo documento vuoto', icona: 'vuoto', fai: sceltaVuoto },
     { testo: 'Nuova cartella', icona: 'nuovaCartella', fai: () => nuovaCartella(L.vista === 'cartella' ? L.cartella : null) }
   ], { titolo: 'Aggiungi' });
 }
-async function sceltaVuoto() {
-  const s = await scegli('Nuovo documento vuoto', [
-    { id: 'bianco', testo: 'Bianco', sotto: 'Pagine senza righe', icona: 'bianco' },
-    { id: 'righe', testo: 'A righe', sotto: 'Righe ogni 24 punti', icona: 'righe' },
-    { id: 'quadretti', testo: 'A quadretti', sotto: 'Quadretti da 5 mm', icona: 'quadretti' }
-  ], { sotto: 'Pagine bianche, a righe o a quadretti' });
-  if (s) nuovoVuoto(s);
-}
+function sceltaVuoto() { emetti('azione:nuovoVuoto'); }   // la scelta dello sfondo sta in 55-fogli.js
 
 // ---------- cartelle ----------
 function sceltaColore(attuale, cambia) {
@@ -186,21 +276,31 @@ function sceltaColore(attuale, cambia) {
   } }, el('span', { style: { background: c.colore } })));
   return g;
 }
+function sceltaIcona(attuale, cambia) {   // icone minimal per le cartelle (2.3)
+  const g = el('div.icone-cartella', { role: 'radiogroup', 'aria-label': 'Icona' });
+  for (const n of ICONE_CARTELLA) g.append(el('button', { type: 'button', role: 'radio', 'aria-checked': String(n === (attuale || 'cartella')), 'aria-label': 'Icona ' + n.replace('c-', ''), onclick: e => {
+    for (const b of g.children) b.setAttribute('aria-checked', 'false');
+    e.currentTarget.setAttribute('aria-checked', 'true'); cambia(n);
+  } }, icona(n)));
+  return g;
+}
+export const iconaDi = c => icona(c?.icona || 'cartella');
+const sceltaAspetto = (col, ico, cCol, cIco) => el('div.aspetto-cartella', null, el('span.campo-etichetta', { testo: 'Colore' }), sceltaColore(col, cCol), el('span.campo-etichetta', { testo: 'Icona' }), sceltaIcona(ico, cIco));
 export async function nuovaCartella(genitore = null) {
-  let col = 'ottone';
-  const nome = await chiedi('Nuova cartella', { etichetta: 'Nome', sotto: 'Scegli nome e colore', ok: 'Crea', extra: sceltaColore(col, c => { col = c; }) });
+  let col = 'ottone', ico = 'cartella';
+  const nome = await chiedi('Nuova cartella', { etichetta: 'Nome', sotto: 'Scegli nome, colore e icona', ok: 'Crea', extra: sceltaAspetto(col, ico, c => { col = c; }, i => { ico = i; }) });
   if (!nome) return null;
   const ora = Date.now();
-  const c = { id: nuovoId(), nome, colore: col, genitore: genitore || null, ordine: figlieDi(genitore).length, creato: ora, modificato: ora, eliminato: null, rimosso: null };
+  const c = { id: nuovoId(), nome, colore: col, icona: ico, genitore: genitore || null, ordine: figlieDi(genitore).length, creato: ora, modificato: ora, eliminato: null, rimosso: null };
   await salvaCartella(c);
   ridisegna();
   return c;
 }
 async function rinominaCartella(c) {
-  let col = c.colore;
-  const nome = await chiedi('Rinomina la cartella', { valore: c.nome, etichetta: 'Nome', ok: 'Salva', extra: sceltaColore(col, x => { col = x; }) });
+  let col = c.colore, ico = c.icona || 'cartella';
+  const nome = await chiedi('Modifica la cartella', { valore: c.nome, etichetta: 'Nome', ok: 'Salva', extra: sceltaAspetto(col, ico, x => { col = x; }, i => { ico = i; }) });
   if (!nome) return;
-  c.nome = nome; c.colore = col; await salvaCartella(c); ridisegna();
+  c.nome = nome; c.colore = col; c.icona = ico; await salvaCartella(c); ridisegna();
 }
 async function eliminaCartella(c) {
   const ora = Date.now(), cartelle = [c, ...discendenti(c.id)], ids = new Set(cartelle.map(x => x.id));
@@ -216,7 +316,7 @@ async function eliminaCartella(c) {
 }
 function menuCartella(c, ancora) {
   menu(ancora, [
-    { testo: 'Rinomina', icona: 'rinomina', fai: () => rinominaCartella(c) },
+    { testo: 'Nome, colore e icona', icona: 'rinomina', fai: () => rinominaCartella(c) },
     { testo: 'Nuova cartella qui', icona: 'nuovaCartella', fai: () => nuovaCartella(c.id) },
     { separatore: true },
     { testo: 'Sposta nel cestino', icona: 'cestino', pericolo: true, fai: () => eliminaCartella(c) }
@@ -234,7 +334,7 @@ export function esploraCartelle({ titolo = 'Sposta in una cartella', escludi = n
         qui ? bottoneIcona('indietro', 'Cartella superiore', () => { qui = cartellaViva(qui)?.genitore || null; disegna(); }) : el('span.esplora-radice', null, icona('documenti')),
         el('span.esplora-percorso', { testo: ['Tutti i documenti', ...perc.map(c => c.nome)].join(' / ') }));
       const lista = el('div.esplora-lista', { role: 'list' }, figlie.map(c => el('button.esplora-voce', { type: 'button', role: 'listitem', disabled: escludi.has(c.id), onclick: () => { qui = c.id; disegna(); } },
-        el('span.icona-cartella', { style: { background: colore(c.colore).tinta, color: '#0E1D2A' } }, icona('cartella')), el('span.etichetta', { testo: c.nome }),
+        el('span.icona-cartella', { style: { background: colore(c.colore).tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }),
         el('span.mono', { testo: String(docsIn(c.id).length) }), icona('avanti'))));
       if (!figlie.length) lista.append(el('p.esplora-vuoto', { testo: 'Nessuna sottocartella.' }));
       lista.append(el('button.esplora-voce.nuova', { type: 'button', onclick: async () => { const c = await nuovaCartella(qui); if (c) { qui = c.id; disegna(); } } },
@@ -392,6 +492,25 @@ function elementiScelti() {
   return { docs, cartelle };
 }
 export function esciSelezione() { if (!L.modoSel && !L.sel.size) return false; L.sel.clear(); L.modoSel = false; L.ultimaSel = null; ridisegna(); return true; }
+let livelloSel = null;   // Indietro chiude la selezione (2.3)
+function seguiSelezione() {
+  if (L.modoSel && !livelloSel && radice?.isConnected) livelloSel = apriLivello(m => { livelloSel = null; if (m === 'indietro') esciSelezione(); }, { fondo: true });
+  else if (!L.modoSel && livelloSel) { const c = livelloSel; livelloSel = null; c(); }
+}
+async function unisciSelezione() {
+  const { docs } = elementiScelti(); if (docs.length < 2) return;
+  const sc = await ordinaElementi(docs.map(d => ({ doc: d, nome: d.nome, sotto: (d.pagine ?? '-') + ' pag.', pagine: d.pagine || 0 })), { titolo: 'Unisci ' + docs.length + ' documenti', soloUnisci: true, nome: docs[0].nome + ' e altri', ok: 'Unisci' });
+  if (!sc) return;
+  const attesa = avviso('Unisco ' + sc.voci.length + ' documenti', { durata: 120000 });
+  try {
+    const voci = [];
+    for (const v of sc.voci) voci.push({ base: await leggi('basi', v.doc.id), segni: await segniDi(v.doc.id), sfondi: sfondiDi(v.doc), nome: v.doc.nome, pagine: v.tenute });
+    if (voci.some(v => !v.base)) { attesa.remove(); avviso('Uno dei documenti non è ancora su questo dispositivo.'); return; }
+    const s = await unisciInUno(voci, { nome: sc.nome, cartella: L.vista === 'cartella' ? L.cartella : null });
+    attesa.remove(); esciSelezione();
+    if (s) avviso('Documento unito: ' + s.nome, { azione: { testo: 'Apri', fai: () => vai('#doc-' + s.id) } });
+  } catch (e) { attesa.remove(); console.error(e); avviso('plico non riesce a unire questi documenti.', { durata: 6000 }); }
+}
 function scegliElemento(k, intervallo = false) {
   if (intervallo && L.ultimaSel && L.ordine.includes(L.ultimaSel) && L.ordine.includes(k)) {
     const [a, b] = [L.ordine.indexOf(L.ultimaSel), L.ordine.indexOf(k)].sort((x, y) => x - y);
@@ -477,7 +596,7 @@ function barraSelezione() {
       az('spunta', 'Seleziona tutti', selezionaTutti),
       cestino ? [az('ripristina', 'Ripristina', ripristinaSelezione, docs.length > 0), az('cestino', 'Elimina per sempre', eliminaSelezione, docs.length > 0)]
         : [az('cartella', 'Sposta', spostaSelezione, n > 0), az('stella', docs.length && docs.every(d => d.preferito) ? 'Togli dai preferiti' : 'Preferiti', preferitiSelezione, docs.length > 0),
-          az('condividi', 'Condividi', condividiSelezione, docs.length > 0 && !cartelle.length), az('cestino', 'Cestino', cestinoSelezione, n > 0)]));
+          az('unisci', 'Unisci', unisciSelezione, docs.length > 1 && !cartelle.length), az('condividi', 'Condividi', condividiSelezione, docs.length > 0 && !cartelle.length), az('cestino', 'Cestino', cestinoSelezione, n > 0)]));
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && radice?.isConnected && L.modoSel && !document.querySelector('.velo')) { e.preventDefault(); esciSelezione(); } });
 // trascinamento (tablet e PC): documenti e cartelle su una cartella del pannello, un riquadro o "Tutti i documenti"
@@ -491,12 +610,47 @@ function trascinabile(nodo, k) {
   });
 }
 function bersaglio(nodo, dove) {
+  nodo.dataset.dove = dove || '';
   nodo.addEventListener('dragover', e => { if (e.dataTransfer.types.includes(TIPO_TRASCINA)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; nodo.classList.add('bersaglio'); } });
   nodo.addEventListener('dragleave', () => nodo.classList.remove('bersaglio'));
   nodo.addEventListener('drop', e => { const v = e.dataTransfer.getData(TIPO_TRASCINA); nodo.classList.remove('bersaglio'); if (!v) return; e.preventDefault(); e.stopPropagation(); spostaElementi(JSON.parse(v), dove); });
   return nodo;
 }
-const puoTrascinare = () => matchMedia('(hover: hover)').matches;
+const puoTrascinare = () => matchMedia('(pointer: fine)').matches;
+// 2.3: col dito e con la penna (tablet). Pressione lunga su un elemento: si sceglie; senza alzare il dito, trascinalo su una cartella.
+// Il ridisegno aspetta la fine del gesto, così il nodo toccato resta al suo posto e lo scorrimento si può fermare.
+let gesto = null;
+function premiEScegli(nodo, k) {
+  pressioneLunga(nodo, e => {
+    if (e.type === 'contextmenu' && (!e.pointerType || e.pointerType === 'mouse')) { scegliElemento(k); return; }
+    if (!L.sel.has(k)) L.sel.add(k);
+    L.ultimaSel = k; L.modoSel = true;
+    nodo.closest('.scheda, .riga-doc, .riquadro, .riga-cartella')?.classList.add('scelto');
+    gesto = { id: e.pointerId, x: e.clientX, y: e.clientY, attivo: false, fantasma: null, sopra: null };
+  });
+}
+function fineGesto(e, annullato) {
+  const g = gesto; gesto = null; if (!g) return;
+  g.fantasma?.remove(); g.sopra?.classList.remove('bersaglio');
+  if (g.attivo && !annullato && g.sopra) { spostaElementi([...L.sel], g.sopra.dataset.dove || null); return; }
+  ridisegna();
+}
+addEventListener('pointermove', e => {
+  const g = gesto; if (!g || (g.id !== undefined && e.pointerId !== g.id)) return;
+  if (!g.attivo && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) {
+    g.attivo = true;
+    const n = L.sel.size, primo = elementiScelti().docs[0] || elementiScelti().cartelle[0];
+    g.fantasma = el('div.fantasma', { 'aria-hidden': 'true' }, icona(elementiScelti().docs.length ? 'documenti' : 'cartella'), el('span', { testo: n === 1 && primo ? primo.nome : n + ' elementi' }));
+    document.body.append(g.fantasma);
+  }
+  if (!g.attivo) return;
+  g.fantasma.style.transform = `translate(${e.clientX + 14}px, ${e.clientY - 22}px)`;
+  const sotto = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-dove]');
+  if (sotto !== g.sopra) { g.sopra?.classList.remove('bersaglio'); g.sopra = sotto && !L.sel.has('c:' + sotto.dataset.dove) ? sotto : null; g.sopra?.classList.add('bersaglio'); }
+});
+addEventListener('pointerup', e => { if (gesto && e.pointerId === gesto.id) fineGesto(e, false); });
+addEventListener('pointercancel', e => { if (gesto && e.pointerId === gesto.id) fineGesto(e, true); });
+addEventListener('touchmove', e => { if (gesto) e.preventDefault(); }, { passive: false });   // dopo la pressione lunga la pagina non scorre
 
 // ---------- disegno della libreria ----------
 let radice = null, statoSync = { testo: '', errore: false, visibile: false };
@@ -506,7 +660,7 @@ function aggiornaStatoSync(n) {
   n.classList.toggle('errore', !!statoSync.errore);
   n.replaceChildren(icona(statoSync.errore ? 'info' : 'nuvola'), el('span', { testo: statoSync.testo }));
 }
-export function ridisegna() { if (radice && radice.isConnected) mostraLibreria(); }
+export function ridisegna() { if (radice && radice.isConnected && !gesto) mostraLibreria(); }
 const recente = d => Math.max(d.aperto || 0, d.modificato || 0, d.segniModificato || 0, d.creato || 0);
 function ordina(lista) {
   const o = L.imp.ordine || 'recenti';
@@ -534,7 +688,7 @@ function schedaGriglia(d, conCartella) {
     boxMiniatura(d), el('span.nome', { testo: d.nome }), rigaMeta(d, conCartella));
   const puntini = L.modoSel ? null : bottoneIcona('puntini', 'Azioni per ' + d.nome, e => menuDocumento(d, e.currentTarget), 'bi puntini');
   const s = el('div.scheda' + (L.sel.has(k) ? '.scelto' : ''), null, apri, segnoScelto(k), puntini);
-  pressioneLunga(apri, () => scegliElemento(k));
+  premiEScegli(apri, k);
   if (puoTrascinare()) trascinabile(s, k);
   return s;
 }
@@ -542,7 +696,7 @@ function rigaElenco(d, conCartella) {
   const k = chiaveDoc(d); L.ordine.push(k);
   const apri = el('button.apri', { type: 'button', onclick: e => clicElemento(e, k, () => apriDoc(d)), 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null }, boxMiniatura(d), el('span.testi', null, el('span.nome', { testo: d.nome }), rigaMeta(d, conCartella)));
   const puntini = L.modoSel ? null : bottoneIcona('puntini', 'Azioni per ' + d.nome, e => menuDocumento(d, e.currentTarget));
-  pressioneLunga(apri, () => scegliElemento(k));
+  premiEScegli(apri, k);
   const r = el('div.riga-doc' + (L.sel.has(k) ? '.scelto' : ''), null, segnoScelto(k), apri, puntini);
   if (puoTrascinare()) trascinabile(r, k);
   return r;
@@ -554,8 +708,8 @@ function documenti(lista, conCartella = false) {
 function riquadroCartella(c) {
   const t = colore(c.colore), n = docsIn(c.id).length + figlieDi(c.id).length, k = chiaveCartella(c); L.ordine.push(k);
   const b = el('button.riquadro' + (L.sel.has(k) ? '.scelto' : ''), { type: 'button', style: { background: t.colore }, 'aria-label': c.nome + ', ' + n + ' elementi', 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null, onclick: e => clicElemento(e, k, () => vai('#cartella-' + c.id)) },
-    el('span.linguetta'), el('span.fronte', { style: { background: t.tinta } }, el('span.mono', { testo: String(n) }), el('b', { testo: c.nome })), segnoScelto(k));
-  pressioneLunga(b, () => scegliElemento(k));
+    el('span.linguetta'), el('span.fronte', { style: { background: t.tinta } }, el('span.riga-fronte', null, el('span.mono', { testo: String(n) }), el('span.ico-fronte', { style: { color: t.colore } }, iconaDi(c))), el('b', { testo: c.nome })), segnoScelto(k));
+  premiEScegli(b, k);
   if (puoTrascinare()) trascinabile(b, k);
   return bersaglio(b, c.id);
 }
@@ -577,7 +731,7 @@ function pannello() {
     for (const c of figlieDi(idc)) {
       const t = colore(c.colore);
       const b = el('button.voce', { type: 'button', 'aria-current': L.vista === 'cartella' && L.cartella === c.id ? 'page' : null, style: { paddingLeft: (14 + Math.min(livello, 4) * 16) + 'px' }, onclick: () => vai('#cartella-' + c.id) },
-        el('span.punto-cartella', { style: { background: t.colore } }), el('span.etichetta', { testo: c.nome }), el('span.conta', { testo: String(docsIn(c.id).length) }));
+        el('span.ico-pannello', { style: { color: t.colore } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }), el('span.conta', { testo: String(docsIn(c.id).length) }));
       pressioneLunga(b, () => menuCartella(c, b));
       bersaglio(b, c.id);
       p.append(b); giro(c.id, livello + 1);
@@ -625,7 +779,7 @@ export function mostraLibreria() {
   function testata(titolo, briciole, extra) {
     if (L.modoSel) return barraSelezione();
     const t = el('header.testata', null, el('div.testata-titolo', null, briciole || null, el('h1', { testo: titolo })), extra || null, cerca,
-      el('button.btn.testo.importa', { type: 'button', onclick: scegliFile }, icona('importa'), 'Importa'),
+      el('button.btn.testo.importa', { type: 'button', onclick: () => scegliFile() }, icona('importa'), 'Importa'),
       bottoneIcona('seleziona', 'Seleziona', () => { L.modoSel = true; mostraLibreria(); }, 'bi entra-sel'),
       bottoneIcona(vistaGriglia() ? 'elenco' : 'griglia', vistaGriglia() ? 'Mostra come elenco' : 'Mostra come griglia', async () => { await impostaL('vista', vistaGriglia() ? 'elenco' : 'griglia'); mostraLibreria(); }, 'bi cambia-vista'));
     return t;
@@ -655,7 +809,7 @@ export function mostraLibreria() {
         el('span.tondino', null, icona('libro')), el('span.testi', null, el('span.sopratitolo', { testo: 'Riprendi' }), el('span.titolo', { testo: ult.nome + ' - pagina ' + (ult.pagina || 1) + ' di ' + (ult.pagine ?? '-') })), icona('avanti')));
       const pm = promemoria(); if (pm) contenuto.append(pm);
       if (!docs.length) contenuto.append(statoVuoto('Qui arriveranno i tuoi PDF', null, [
-        { testo: 'Importa un PDF', primario: true, fai: scegliFile }, { testo: 'Crea un documento vuoto', fai: sceltaVuoto }, { testo: 'Apri il documento di prova', fai: apriProva }]));
+        { testo: 'Importa un documento', primario: true, fai: () => scegliFile() }, { testo: 'Crea un documento vuoto', fai: sceltaVuoto }, { testo: 'Apri il documento di prova', fai: apriProva }]));
       else contenuto.append(rigaOrdine(docs.length === 1 ? '1 documento' : docs.length + ' documenti'), documenti(docs, true));
     } else if (L.vista === 'preferiti') {
       const docs = ordina(vivi().filter(d => d.preferito));
@@ -667,8 +821,8 @@ export function mostraLibreria() {
         const t = colore(c.colore);
         const k = chiaveCartella(c); L.ordine.push(k);
         const b = el('button.riga-cartella' + (L.sel.has(k) ? '.scelto' : ''), { type: 'button', style: { paddingLeft: (4 + Math.min(livello, 4) * 20) + 'px' }, 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null, onclick: e => clicElemento(e, k, () => vai('#cartella-' + c.id)) },
-          segnoScelto(k), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, icona('cartella')), el('span.etichetta', { testo: c.nome }), el('span.mono', { testo: String(docsIn(c.id).length) }));
-        pressioneLunga(b, () => scegliElemento(k)); bersaglio(b, c.id); lista.append(b); giro(c.id, livello + 1); } };
+          segnoScelto(k), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }), el('span.mono', { testo: String(docsIn(c.id).length) }));
+        premiEScegli(b, k); bersaglio(b, c.id); lista.append(b); giro(c.id, livello + 1); } };
       giro(null, 0);
       lista.append(el('button.riga-cartella', { type: 'button', onclick: () => nuovaCartella(null) }, el('span.icona-cartella', { style: { background: 'var(--carta)' } }, icona('nuovaCartella')), el('span.etichetta', { testo: 'Nuova cartella' })));
       const cest = [...L.docs.values()].filter(d => d.eliminato && !d.rimosso).length;
@@ -685,7 +839,7 @@ export function mostraLibreria() {
       const sotto = figlieDi(c.id), docs = ordina(docsIn(c.id));
       if (sotto.length) contenuto.append(el('section.riquadri', { 'aria-label': 'Sottocartelle' }, sotto.map(riquadroCartella)));
       if (docs.length) contenuto.append(rigaOrdine(docs.length === 1 ? '1 documento' : docs.length + ' documenti'), documenti(docs));
-      else if (!sotto.length) contenuto.append(statoVuoto('Questa cartella è vuota.', 'Sposta qui un documento o importane uno.', [{ testo: 'Importa un PDF', primario: true, fai: scegliFile }]));
+      else if (!sotto.length) contenuto.append(statoVuoto('Questa cartella è vuota.', 'Sposta qui un documento o importane uno.', [{ testo: 'Importa un documento', primario: true, fai: () => scegliFile() }]));
     } else if (L.vista === 'cestino') {
       const docs = [...L.docs.values()].filter(d => d.eliminato && !d.rimosso).sort((a, b) => b.eliminato - a.eliminato);
       contenuto.append(testata('Cestino'), el('p.nota', { style: { margin: 0, color: 'var(--testo-2)' }, testo: 'I documenti restano qui 30 giorni, poi vengono eliminati.' }));
@@ -694,6 +848,7 @@ export function mostraLibreria() {
   }
   disegnaContenuto();
   app.replaceChildren(radice);
+  seguiSelezione();
   if (stessaVista) contenuto.scrollTop = vecchiaPosizione;
   document.title = 'plico';
 }

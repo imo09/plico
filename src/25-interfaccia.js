@@ -59,8 +59,32 @@ const ICONE = {
   sposta: 'M12 3v18 M3 12h18 M9 6l3-3 3 3 M9 18l3 3 3-3 M6 9l-3 3 3 3 M18 9l3 3-3 3',
   colore: 'M12 3.5c3 4 6 7 6 10.5a6 6 0 1 1-12 0c0-3.5 3-6.5 6-10.5z',
   pagine: 'M7.5 3.5h9v14h-9z M5 6.5v14h9',
-  spunta: 'M4.5 4.5h15v15h-15z M8 12.5l3 3 5-6'
+  spunta: 'M4.5 4.5h15v15h-15z M8 12.5l3 3 5-6',
+  schermo: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',
+  finestra: 'M9 4v5H4 M15 4v5h5 M15 20v-5h5 M9 20v-5H4',
+  unisci: 'M6.5 3.5h7l3 3v7 M9.5 7.5h7l3 3v10h-10z M14.5 13v5 M12 15.5h5',
+  sfondo: 'M5 4.5h14v15H5z M8 8.5h.01 M12 8.5h.01 M16 8.5h.01 M8 12h.01 M12 12h.01 M16 12h.01 M8 15.5h.01 M12 15.5h.01 M16 15.5h.01',
+  modello: 'M5 4.5h14v15H5z M5 9h14 M9.5 9v10.5',
+  inserisci: 'M7.5 3.5h9v6h-9z M7.5 14.5h9v6h-9z M12 10.5v3 M4 12h3 M17 12h3',
+  presa: 'M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01',
+  tavolozza: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7h2.1a3.8 3.8 0 0 0 3.8-3.8C20.5 6.8 16.7 3.5 12 3.5z M7.5 11h.01 M9.5 7.5h.01 M14 7h.01 M17 10h.01',
+  // icone delle cartelle (2.3)
+  'c-libro': 'M5 4.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14H6.5A1.5 1.5 0 0 1 5 18.5z M5 18.5A1.5 1.5 0 0 1 6.5 17H18 M9 8.5h5',
+  'c-lavoro': 'M4 8h16v11H4z M9 8V5.5h6V8 M4 13h16',
+  'c-casa': 'M4.5 11L12 4.5l7.5 6.5 M6.5 9.5V19.5h11V9.5 M10 19.5v-5h4v5',
+  'c-scuola': 'M3 9.5l9-4.5 9 4.5-9 4.5z M7 11.5v4c3 2 7 2 10 0v-4 M21 9.5v5',
+  'c-soldi': 'M16.5 7.5a5.5 5.5 0 1 0 0 9 M5.5 10.5h8 M5.5 13.5h7',
+  'c-cuore': 'M12 19.5s-7.5-4.4-7.5-9.6A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.5 2.3c0 5.2-7.5 9.6-7.5 9.6z',
+  'c-viaggio': 'M10.5 13.5L4 11l1.5-1.5 7 1 4-4c1-1 2.6-1.3 3 -.9.4.4.1 2-.9 3l-4 4 1 7L14 21l-2.5-6.5-3 3v2.5l-1.5 1-1-3.5-3.5-1 1-1.5H6z',
+  'c-salute': 'M9.5 4.5h5v5h5v5h-5v5h-5v-5h-5v-5h5z',
+  'c-musica': 'M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z M9 17.5V6l10-2v11.5',
+  'c-foto': 'M4 7.5h3.5l1.5-2h6l1.5 2H20v11H4z M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  'c-auto': 'M4 16.5v-4l2-5h12l2 5v4z M4 12.5h16 M7 19.5v-3 M17 19.5v-3 M7.5 14.5h.01 M16.5 14.5h.01',
+  'c-idea': 'M9 17.5h6 M10 20.5h4 M12 3.5a5.5 5.5 0 0 0-3.2 10c.6.5 1.2 1.4 1.2 2.3V17.5h4v-1.7c0-.9.6-1.8 1.2-2.3A5.5 5.5 0 0 0 12 3.5z',
+  'c-contratto': 'M6.5 3.5h7l4 4v13h-11z M13.5 3.5v4h4 M8.5 17c1.5-2 2.5-4 3.5-4s-.5 3 1 3 1.5-1.5 2.5-1.5',
+  'c-persone': 'M9 11a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M3.5 19.5c.5-3 2.7-5 5.5-5s5 2 5.5 5 M16 11a2.5 2.5 0 1 0 0-5 M17 14.5c2 .4 3.3 2.2 3.5 5'
 };
+export const ICONE_CARTELLA = ['cartella', 'c-libro', 'c-lavoro', 'c-casa', 'c-scuola', 'c-soldi', 'c-contratto', 'c-persone', 'c-cuore', 'c-salute', 'c-viaggio', 'c-auto', 'c-musica', 'c-foto', 'c-idea', 'stella'];
 export function icona(nome, classe = 'ic') {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
@@ -70,7 +94,7 @@ export function icona(nome, classe = 'ic') {
 }
 export function marchio(px = 28) {   // il plico legato: due fogli e un tratto a mano color ottone (appendice A6)
   const t = document.createElement('template');
-  t.innerHTML = `<svg viewBox="0 0 64 64" width="${px}" height="${px}" aria-hidden="true" class="marchio"><rect width="64" height="64" rx="14" fill="#0E1D2A"/><rect x="15" y="12" width="31" height="41" rx="3.5" fill="#5F7280" transform="rotate(-10 30.5 32.5)"/><rect x="18" y="11" width="31" height="41" rx="3.5" fill="#E9EDEC" transform="rotate(4 33.5 31.5)"/><path d="M8.5 37.5c8.5-3 17.5 1.8 26.5-.4 4.6-1.1 9-5.2 7.4-8.1-1.8-3.2-7.8.6-5.2 5.3 2.4 4.4 9.6 4.9 18.3 1.2" fill="none" stroke="#C99A4E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  t.innerHTML = `<svg viewBox="0 0 64 64" width="${px}" height="${px}" aria-hidden="true" class="marchio"><rect width="64" height="64" rx="14" fill="#0E1D2A"/><rect x="13" y="14" width="30" height="40" rx="3" fill="#5F7280" transform="rotate(-11 28 34)"/><g transform="rotate(3 33 32)"><path d="M20 11.5h20.5l8 8V51a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V14.5a3 3 0 0 1 3-3z" fill="#E9EDEC"/><path d="M40.5 11.5v5a3 3 0 0 0 3 3h5z" fill="#BFCACE"/><path d="M22 27.5h21M22 32.5h21M22 37.5h14" stroke="#CBD4D7" stroke-width="1.3" stroke-linecap="round"/></g><path d="M8.5 42c7-2.4 14 1.1 21.5-.4 5.8-1.2 11-5.6 9.4-9-1.6-3.4-7.6-1.1-6.2 3.6 1.6 5.2 10.6 6.2 21.8 1.6" fill="none" stroke="#C99A4E" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   return t.content.firstChild;
 }
 export function bottoneIcona(nome, etichetta, azione, classe = 'bi') {
@@ -78,30 +102,72 @@ export function bottoneIcona(nome, etichetta, azione, classe = 'bi') {
 }
 
 // ---------- livelli: il tasto Indietro chiude un livello alla volta (regola 66) ----------
+// 2.3: una sola voce in più nella cronologia ("guardia") finché c'è almeno un livello aperto. Chiudere un livello dal codice
+// non tocca subito la cronologia: la guardia si ritira 60 ms dopo, solo se nel frattempo non si è aperto un altro livello.
+// Così un menu che si chiude e una finestra che si apre subito dopo (Firma, Immagine) non si contendono il tasto Indietro.
+// I livelli "di fondo" (documento aperto, selezione) non contano in livelliAperti(): servono solo a intercettare Indietro.
 const pila = [];
-let popDaIgnorare = 0, attesaFermo = [];
-export function apriLivello(chiudi) {
-  const voce = { chiudi, attivo: true };
-  pila.push(voce);
-  history.pushState({ plicoLivello: pila.length }, '');
+let guardia = false, ritiro = 0, indietroInCorso = 0, serveGuardia = false, attesaFermo = [], indirizzoGuardia = '';
+function metti() { history.pushState({ plicoLivello: 1 }, ''); guardia = true; indirizzoGuardia = location.hash; }
+function armaGuardia() {
+  if (ritiro) { clearTimeout(ritiro); ritiro = 0; return; }   // la guardia c'è ancora: la riusa
+  if (guardia) return;
+  if (indietroInCorso) { serveGuardia = true; return; }        // la rimette appena la cronologia ha finito
+  metti();
+}
+function fermo() { if (!ritiro && !indietroInCorso) { const a = attesaFermo; attesaFermo = []; a.forEach(r => r()); } }
+function ritiraGuardia() {
+  if (!guardia || ritiro) return;
+  ritiro = setTimeout(() => { ritiro = 0; if (pila.length || !guardia) { fermo(); return; } guardia = false; indietroInCorso++; history.back(); }, 60);
+}
+export function apriLivello(chiudi, { fondo = false } = {}) {
+  const voce = { chiudi, attivo: true, fondo };
+  pila.push(voce); armaGuardia();
   return () => {
     if (!voce.attivo) return;
     voce.attivo = false;
     const i = pila.indexOf(voce); if (i >= 0) pila.splice(i, 1);
-    voce.chiudi();
-    popDaIgnorare++; history.back();
+    voce.chiudi('codice');
+    if (!pila.length) ritiraGuardia();
   };
 }
-export function livelliAperti() { return pila.length; }
-export function chiudiTuttiLivelli() { while (pila.length) { const v = pila.pop(); v.attivo = false; v.chiudi(); } }   // l'indirizzo è già cambiato: niente history.back()
-export function quandoFermo() { return popDaIgnorare ? new Promise(r => attesaFermo.push(r)) : Promise.resolve(); }
-export function gestisciPop() {   // true se il popstate era di un livello
-  if (popDaIgnorare) { popDaIgnorare--; if (!popDaIgnorare) { const a = attesaFermo; attesaFermo = []; a.forEach(r => r()); } return true; }
-  const v = pila.pop();
-  if (v) { v.attivo = false; v.chiudi(); return true; }
-  return false;
+export function livelliAperti() { return pila.filter(v => !v.fondo).length; }
+export function chiudiTuttiLivelli() {   // l'indirizzo è già cambiato: niente history.back()
+  clearTimeout(ritiro); ritiro = 0; guardia = false; serveGuardia = false;
+  while (pila.length) { const v = pila.pop(); v.attivo = false; v.chiudi('tutti'); }
+  fermo();
 }
-export function chiudiUltimo() { const v = pila[pila.length - 1]; if (!v) return false; v.attivo = false; pila.pop(); v.chiudi(); popDaIgnorare++; history.back(); return true; }
+// chiude tutti i livelli e toglie la guardia dalla cronologia: da usare prima di cambiare pagina
+export async function ritiraTutto() {
+  clearTimeout(ritiro); ritiro = 0;
+  while (pila.length) { const v = pila.pop(); v.attivo = false; v.chiudi('codice'); }
+  if (guardia) { guardia = false; serveGuardia = false; indietroInCorso++; history.back(); }
+  await quandoFermo();
+}
+export function quandoFermo() { return ritiro || indietroInCorso ? new Promise(r => attesaFermo.push(r)) : Promise.resolve(); }
+export function gestisciPop() {   // true se il popstate era di un livello
+  if (indietroInCorso) {
+    indietroInCorso--;
+    if (!indietroInCorso && serveGuardia) { serveGuardia = false; if (pila.length) metti(); }
+    fermo(); return true;
+  }
+  if (!guardia) {
+    if (history.state?.plicoLivello && !pila.length) { indietroInCorso++; history.back(); return true; }   // guardia rimasta da una navigazione: si salta
+    return false;
+  }
+  if (location.hash !== indirizzoGuardia) { chiudiTuttiLivelli(); return false; }   // un altro indirizzo, non Indietro: decide il router
+  guardia = false;                                        // Indietro dell'utente: chiude il livello in cima
+  const v = pila.pop();
+  if (v) { v.attivo = false; v.chiudi('indietro'); }
+  if (pila.length && !guardia) metti();
+  return true;
+}
+export function chiudiUltimo() {
+  const v = [...pila].reverse().find(x => !x.fondo); if (!v) return false;
+  v.attivo = false; pila.splice(pila.indexOf(v), 1); v.chiudi('codice');
+  if (!pila.length) ritiraGuardia();
+  return true;
+}
 
 // ---------- foglio: dal basso sulla disposizione stretta, finestra al centro sulla larga ----------
 export function foglio({ titolo, sotto, contenuto, azioni, classe = '', chiudibile = true, alChiudere } = {}) {
@@ -251,31 +317,41 @@ export function errorePerUtente(e) {
 
 // navigazione con l'indirizzo: aspetta che i livelli chiusi abbiano finito con la cronologia
 export async function vai(hash, { sostituisci = false } = {}) {
-  await quandoFermo();
+  await ritiraTutto();
   if (location.hash === hash) { emetti('rotta', hash); return; }
   if (sostituisci) { history.replaceState(history.state, '', hash); emetti('rotta', hash); }
   else location.hash = hash;
 }
-// pressione lunga (e tasto destro) su un elemento
-export function pressioneLunga(nodo, f) {
-  let t = 0, x = 0, y = 0, scattata = false;
+// pressione lunga (e tasto destro) su un elemento.
+// 2.3: un solo scatto per gesto. Su tablet Android il contextmenu della pressione lunga arriva dopo il nostro tempo, spesso su un
+// nodo già ridisegnato: prima scattava due volte e la selezione si annullava da sola. Ora il contextmenu che segue uno scatto
+// si ignora, e anche il clic che chiude il gesto.
+let ultimoScatto = -1e9;
+export const scattoRecente = (ms = 900) => performance.now() - ultimoScatto < ms;
+addEventListener('click', e => { if (scattoRecente(700) && e.pointerType !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); ultimoScatto = -1e9; } }, true);
+export function pressioneLunga(nodo, f, { ms = 480 } = {}) {
+  let t = 0, x = 0, y = 0;
   nodo.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse') return;
-    scattata = false; x = e.clientX; y = e.clientY;
-    clearTimeout(t); t = setTimeout(() => { scattata = true; f(e); }, 520);
+    x = e.clientX; y = e.clientY;
+    clearTimeout(t); t = setTimeout(() => { if (scattoRecente(400)) return; ultimoScatto = performance.now(); navigator.vibrate?.(12); f(e); }, ms);
   });
   const ferma = () => clearTimeout(t);
-  nodo.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 8) ferma(); });
-  nodo.addEventListener('pointerup', ferma); nodo.addEventListener('pointercancel', ferma); nodo.addEventListener('pointerleave', ferma);
-  nodo.addEventListener('click', e => { if (scattata) { e.preventDefault(); e.stopImmediatePropagation(); scattata = false; } }, true);
-  nodo.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(t); if (!scattata) f(e); });
+  nodo.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) ferma(); });
+  nodo.addEventListener('pointerup', ferma); nodo.addEventListener('pointercancel', ferma);
+  nodo.addEventListener('contextmenu', e => {
+    e.preventDefault(); clearTimeout(t);
+    if (scattoRecente()) return;                           // il contextmenu di Android dopo il nostro scatto
+    if (e.pointerType && e.pointerType !== 'mouse') { ultimoScatto = performance.now(); }
+    f(e);
+  });
 }
 
 // indietro "dentro l'app": torna alla rotta precedente se c'è, altrimenti alla libreria
 let rottaPrecedente = null, rottaAttuale = null;
 export function segnaRotta(h) { if (h !== rottaAttuale) { rottaPrecedente = rottaAttuale; rottaAttuale = h; } }
 export async function indietro(predefinita = '#libreria') {
-  await quandoFermo();
+  await ritiraTutto();
   if (rottaPrecedente && rottaPrecedente !== rottaAttuale && history.length > 1) history.back();
   else vai(predefinita, { sostituisci: true });
 }

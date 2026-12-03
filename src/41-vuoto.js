@@ -1,14 +1,22 @@
-// Riferimento: genera un PDF A4 vuoto (bianco, righe, quadretti) senza librerie.
-export function pdfVuoto(pagine = 1, stile = 'bianco', misura = [595.28, 841.89]) {   // revisione 3: misura della pagina facoltativa
-  const [L, A] = misura, n2 = v => v.toFixed(2);
-  let c = '';
-  if (stile === 'righe') { c = '0.79 0.82 0.82 RG 0.5 w\n'; for (let y = A - 85; y > 42; y -= 24) c += `42.5 ${n2(y)} m ${n2(L - 42.5)} ${n2(y)} l S\n`; }
-  if (stile === 'quadretti') { const p = 14.173; c = '0.86 0.89 0.89 RG 0.4 w\n'; for (let x = p; x < L - 1; x += p) c += `${n2(x)} 0 m ${n2(x)} ${n2(A)} l S\n`; for (let y = A - p; y > 1; y -= p) c += `0 ${n2(y)} m ${n2(L)} ${n2(y)} l S\n`; }
+// Genera un PDF di pagine vuote senza librerie. 2.3: lo sfondo è uno "spec" di 38-sfondi.js (o il nome di uno stile della 2.2),
+// anche diverso per ogni pagina (stile come elenco).
+import { flusso, sfondoDi } from './38-sfondi.js';
+
+export function pdfVuoto(pagine = 1, stile = 'bianco', misura = [595.28, 841.89]) {
+  const [L, A] = misura, n2 = v => (Math.round(v * 100) / 100).toFixed(2);
+  const specs = Array.from({ length: pagine }, (_, i) => sfondoDi(Array.isArray(stile) ? stile[i] ?? stile[stile.length - 1] : stile));
   const ogg = [];
   ogg[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-  ogg[2] = `<< /Type /Pages /Count ${pagine} /Kids [${Array.from({ length: pagine }, (_, i) => `${4 + i} 0 R`).join(' ')}] >>`;
-  ogg[3] = `<< /Length ${c.length} >>\nstream\n${c}endstream`;
-  for (let i = 0; i < pagine; i++) ogg[4 + i] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(L)} ${n2(A)}] /Resources << >> /Contents 3 0 R >>`;
+  ogg[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  const flussi = new Map(), kids = [];   // pagine con lo stesso sfondo condividono il flusso
+  for (let i = 0; i < pagine; i++) {
+    const chiave = JSON.stringify(specs[i]);
+    if (!flussi.has(chiave)) { const f = flusso(specs[i], L, A); const n = ogg.length; ogg[n] = `<< /Length ${f.flusso.length} >>\nstream\n${f.flusso}endstream`; flussi.set(chiave, { n, testi: f.testi }); }
+    const f = flussi.get(chiave), p = ogg.length;
+    ogg[p] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(L)} ${n2(A)}] /Resources << ${f.testi ? '/Font << /F1 3 0 R >> ' : ''}>> /Contents ${f.n} 0 R >>`;
+    kids.push(p + ' 0 R');
+  }
+  ogg[2] = `<< /Type /Pages /Count ${pagine} /Kids [${kids.join(' ')}] >>`;
   const d = new Date(), z = v => String(v).padStart(2, '0');
   const info = ogg.length;
   ogg[info] = `<< /Producer (plico) /CreationDate (D:${d.getUTCFullYear()}${z(d.getUTCMonth() + 1)}${z(d.getUTCDate())}${z(d.getUTCHours())}${z(d.getUTCMinutes())}${z(d.getUTCSeconds())}Z) >>`;
