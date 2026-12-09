@@ -1,9 +1,9 @@
 // Strumenti della 2.2: Testo, Seleziona (sposta, ridimensiona, colore, copia, elimina), evidenziatore agganciato al testo,
 // immagini e firma. Si registrano in EXTRA di 65-scrittura.js.
-import { el, id as nuovoId, limita, stretta } from './20-base.js';
+import { el, id as nuovoId, limita, stretta, scarica, INGLESE } from './20-base.js';
 import { icona, bottoneIcona, avviso, foglio, menu } from './25-interfaccia.js';
 import { getStroke } from './35-freehand.js';
-import { tocca, trasforma, rettDi, rettDiTutti, intersecano, pulito } from './36-segni.js';
+import { tocca, trasforma, rettDi, rettDiTutti, intersecano, pulito, angoliDi } from './36-segni.js';
 import { misuraTesto, FONT_TESTO } from './40-pdf.js';
 import { L, impostaL } from './50-libreria.js';
 import { D, vistaPagina } from './60-documento.js';
@@ -16,13 +16,14 @@ const conPagina = i => { const pv = vistaPagina(i), wrap = pv?.div?.querySelecto
 const T = { ed: null, tocco: null };
 // caratteri che il FreeText in Helvetica sa scrivere (WinAnsi): gli altri non si vedrebbero negli altri lettori
 const FUORI = /[^\u0000-\u00ff\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178]/g;
-function apriEditor(seg, pagina, x, y) {
+// 2.5: "largh" (punti PDF) è la larghezza del riquadro tracciato: lati e bordo superiore restano fermi, il testo cresce verso il basso
+function apriEditor(seg, pagina, x, y, largh = seg?.largh) {
   const p = conPagina(pagina); if (!p) return;
   const box = el('div.editor-testo');
   const area = el('textarea', { 'aria-label': 'Testo', spellcheck: 'true', rows: '1', autocomplete: 'off' });
   const maniglia = el('button.maniglia', { type: 'button', 'aria-label': 'Sposta il testo', title: 'Trascina per spostare' }, icona('sposta'));
   box.append(maniglia, area);
-  T.ed = { box, area, maniglia, seg, pagina, x, y, corpo: seg?.corpo || corpo(), colore: seg?.colore || colori().testo };
+  T.ed = { box, area, maniglia, seg, pagina, x, y, largh, corpo: seg?.corpo || corpo(), colore: seg?.colore || colori().testo };
   if (seg) { seg._nascosto = true; ridisegnaPagina(pagina); area.value = seg.testo; }
   area.addEventListener('input', posiziona);
   area.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); conferma(); } });
@@ -45,9 +46,10 @@ function posiziona() {
   const p = conPagina(ed.pagina), pos = p && suSchermo(ed.pagina, ed.x, ed.y);
   if (!pos) { ed.box.hidden = true; return; }
   ed.box.hidden = false;
-  const k = pxPerPunto(p), fs = ed.corpo * k, m = misuraTesto(ed.area.value || ' ', ed.corpo);
+  const k = pxPerPunto(p), fs = ed.corpo * k, m = misuraTesto(ed.area.value || ' ', ed.corpo, ed.largh);
   Object.assign(ed.box.style, { left: pos[0] + 'px', top: pos[1] + 'px' });
-  Object.assign(ed.area.style, { fontSize: fs + 'px', lineHeight: '1.35', fontFamily: FONT_TESTO, color: ed.colore, width: Math.max(40, m.w * k + fs) + 'px', height: Math.max(fs * 1.35, m.h * k) + 2 + 'px' });
+  Object.assign(ed.area.style, { fontSize: fs + 'px', lineHeight: '1.35', fontFamily: FONT_TESTO, color: ed.colore, whiteSpace: ed.largh ? 'pre-wrap' : 'pre', overflowWrap: 'anywhere',
+    width: (ed.largh ? ed.largh * k : Math.max(40, m.w * k + fs)) + 'px', height: Math.max(fs * 1.35, m.h * k) + 2 + 'px' });
 }
 function conferma() {
   const ed = T.ed; if (!ed) return;
@@ -55,11 +57,13 @@ function conferma() {
   const orig = ed.seg; if (orig) delete orig._nascosto;
   const testo = ed.area.value.replace(/\s+$/, '');
   if (!testo) { if (orig) aggiungiSegni([], [orig]); else ridisegnaPagina(ed.pagina); disegnaBarra(); return; }
-  if (orig && orig.testo === testo && orig.corpo === ed.corpo && orig.colore === ed.colore && orig.rett[0] === ed.x && orig.rett[3] === ed.y) { ridisegnaPagina(ed.pagina); disegnaBarra(); return; }
+  if (orig && orig.testo === testo && orig.corpo === ed.corpo && orig.colore === ed.colore && orig.rett[0] === ed.x && orig.rett[3] === ed.y && orig.largh === ed.largh) { ridisegnaPagina(ed.pagina); disegnaBarra(); return; }
   if (FUORI.test(testo)) avviso('Alcuni caratteri non si vedranno negli altri lettori PDF.', { durata: 5000 });
   FUORI.lastIndex = 0;
-  const m = misuraTesto(testo, ed.corpo), x = Math.round(ed.x * 100) / 100, y = Math.round(ed.y * 100) / 100;
+  const m = misuraTesto(testo, ed.corpo, ed.largh), x = Math.round(ed.x * 100) / 100, y = Math.round(ed.y * 100) / 100;
   const s = nuovoSegno({ tipo: 'testo', pagina: ed.pagina, testo, corpo: ed.corpo, colore: ed.colore, rett: [x, Math.round((y - m.h) * 100) / 100, Math.round((x + m.w) * 100) / 100, y] });
+  if (ed.largh) s.largh = Math.round(ed.largh * 100) / 100;
+  if (orig?.rot) s.rot = orig.rot;
   aggiungiSegni([s], orig ? [orig] : []);
   disegnaBarra();
 }
@@ -71,12 +75,28 @@ function toccoTesto(x, y) {
   if (tra.length) { const s = tra[tra.length - 1]; apriEditor(s, p.i, s.rett[0], s.rett[3]); }
   else apriEditor(null, p.i, px, py + corpo() * 0.3);
 }
+function riquadroTesto(t) {   // 2.5: riquadro tracciato trascinando: il testo resta fra i suoi lati
+  if (T.ed) conferma();
+  const sx = Math.min(t.x, t.ax), dx = Math.max(t.x, t.ax), top = Math.min(t.y, t.ay), p = paginaSotto(t.x, t.y); if (!p) return;
+  const [x0, y0] = inPdf(p, sx, top), [x1] = inPdf(p, dx, top);
+  if ((dx - sx) < 24) { toccoTesto(t.x, t.y); return; }
+  apriEditor(null, p.i, Math.min(x0, x1), y0, Math.abs(x1 - x0));
+}
 EXTRA.testo = {
-  giu(e) { T.tocco = { id: e.pointerId, x: e.clientX, y: e.clientY, mosso: false }; },
+  giu(e) { T.tocco = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: e.clientX, ay: e.clientY, mosso: false }; },
   inCorso: id => T.tocco?.id === id,
-  muovi(e) { if (T.tocco && Math.hypot(e.clientX - T.tocco.x, e.clientY - T.tocco.y) > 10) T.tocco.mosso = true; },
-  su() { const t = T.tocco; T.tocco = null; if (t && !t.mosso) toccoTesto(t.x, t.y); },
-  annullaGesto() { T.tocco = null; },
+  muovi(e) {
+    const t = T.tocco; if (!t) return;
+    t.ax = e.clientX; t.ay = e.clientY;
+    if (!t.mosso && Math.hypot(t.ax - t.x, t.ay - t.y) > 10) t.mosso = true;
+    if (!t.mosso) return;
+    pulisciViva();
+    const c = S.cv, d = S.dViva || 1, z = S.zona.getBoundingClientRect();
+    c.setTransform(d, 0, 0, d, 0, 0); c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = '#C99A4E';
+    c.strokeRect(Math.min(t.x, t.ax) - z.left, Math.min(t.y, t.ay) - z.top, Math.abs(t.ax - t.x), Math.abs(t.ay - t.y)); c.setLineDash([]);
+  },
+  su(e) { const t = T.tocco; T.tocco = null; if (!t) return; pulisciViva(); if (!t.mosso) toccoTesto(t.x, t.y); else if (e.type === 'pointerup') riquadroTesto(t); },
+  annullaGesto() { if (T.tocco?.mosso) pulisciViva(); T.tocco = null; },
   lascia: conferma, conferma, posiziona,
   attuale: () => (T.ed ? { corpo: T.ed.corpo, colore: T.ed.colore } : null),
   corpo(v) { if (!T.ed) return false; T.ed.corpo = v; impostaL('corpo', v); posiziona(); return true; },
@@ -110,6 +130,11 @@ function disegnaBox() {
     m.addEventListener('pointerdown', e => iniziaScala(e, angolo));
     box.append(m);
   }
+  if (!lista.some(s => s.tipo === 'evidenzia')) {   // 2.5: maniglia per ruotare (le evidenziazioni del testo seguono le righe e non ruotano)
+    const m = el('span.sel-ruota', { title: 'Trascina per ruotare', 'aria-hidden': 'true' }, icona('ruota'));
+    m.addEventListener('pointerdown', iniziaRuota);
+    box.append(m);
+  }
   const tuttiEv = lista.every(s => s.strumento === 'evidenziatore' || s.tipo === 'evidenzia'), conColore = lista.some(s => s.tipo !== 'immagine');
   const az = el('div.sel-azioni', null,
     conColore ? bottoneIcona('colore', 'Cambia colore', e => menu(e.currentTarget, (tuttiEv ? COLORI_EVID : COLORI_PENNA).map(([h, n]) => ({ testo: n, icona: 'colore', fai: () => cambiaColore(h, tuttiEv) })), { titolo: 'Colore' })) : null,
@@ -139,7 +164,11 @@ function anteprima(tr) {
   for (const s of selezionati()) {
     const t = trasforma(s, tr);
     if (t.tipo === 'tratto') riempiViva(c, t, t.strumento === 'evidenziatore' ? 0.6 : 1);
-    else { const r = rettDi(t); c.setLineDash([4, 3]); c.lineWidth = 1 / p.vp.scale * 1.5; c.strokeStyle = '#C99A4E'; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); if (t.tipo === 'evidenzia') { c.globalAlpha = 0.5; c.fillStyle = t.colore; for (const [a, b, cc, d] of t.riquadri) c.fillRect(a, b, cc - a, d - b); c.globalAlpha = 1; } }
+    else {
+      c.setLineDash([4, 3]); c.lineWidth = 1 / p.vp.scale * 1.5; c.strokeStyle = '#C99A4E'; c.beginPath();
+      if (t.rett) { angoliDi(t).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); } else { const r = rettDi(t); c.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
+      c.stroke(); c.setLineDash([]);
+      if (t.tipo === 'evidenzia') { c.globalAlpha = 0.5; c.fillStyle = t.colore; for (const [a, b, cc, d] of t.riquadri) c.fillRect(a, b, cc - a, d - b); c.globalAlpha = 1; } }
   }
   c.restore();
   posizionaBox(tr);
@@ -180,21 +209,50 @@ function elimina() {
   svuota(); aggiungiSegni([], lista);
   avviso(lista.length === 1 ? 'Segno eliminato' : 'Eliminati ' + lista.length + ' segni', { azione: { testo: 'Annulla', fai: annulla } });
 }
-function iniziaScala(e, angolo) {
+// maniglie (2.5): "calcola" riceve pagina, riquadro della selezione e punto di partenza; restituisce punto PDF -> trasformazione
+function maniglia(e, calcola) {
   e.preventDefault(); e.stopPropagation();
-  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-  const p = conPagina(SE.pagina), r = rettDiTutti(selezionati());
-  const ancora = { no: [r[2], r[1]], ne: [r[0], r[1]], so: [r[2], r[3]], se: [r[0], r[3]] }[angolo];
-  const [sx, sy] = inPdf(p, e.clientX, e.clientY), d0 = Math.hypot(sx - ancora[0], sy - ancora[1]) || 1;
-  const nodo = e.currentTarget; let tr = null;
+  const nodo = e.currentTarget; try { nodo.setPointerCapture(e.pointerId); } catch {}
+  const p = conPagina(SE.pagina), f = calcola(rettDiTutti(selezionati()), inPdf(p, e.clientX, e.clientY)); let tr = null;
   nascondi(true);
-  const muovi = m => { const [x, y] = inPdf(p, m.clientX, m.clientY); tr = { k: limita(Math.hypot(x - ancora[0], y - ancora[1]) / d0, 0.1, 10), ax: ancora[0], ay: ancora[1] }; anteprima(tr); };
+  const muovi = m => { tr = f(inPdf(p, m.clientX, m.clientY)); anteprima(tr); };
   const fine = ev => {
     nodo.removeEventListener('pointermove', muovi); nodo.removeEventListener('pointerup', fine); nodo.removeEventListener('pointercancel', fine);
-    if (tr && ev.type === 'pointerup' && Math.abs(tr.k - 1) > 0.01) conferma_(tr); else { nascondi(false); pulisciViva(); posizionaBox(); }
+    if (tr && ev.type === 'pointerup' && (Math.abs((tr.k ?? 1) - 1) > 0.01 || Math.abs(tr.r || 0) > 0.005)) conferma_(tr); else { nascondi(false); pulisciViva(); posizionaBox(); }
   };
   nodo.addEventListener('pointermove', muovi); nodo.addEventListener('pointerup', fine); nodo.addEventListener('pointercancel', fine);
 }
+function iniziaScala(e, angolo) {
+  maniglia(e, (r, [sx, sy]) => {
+    const ancora = { no: [r[2], r[1]], ne: [r[0], r[1]], so: [r[2], r[3]], se: [r[0], r[3]] }[angolo], d0 = Math.hypot(sx - ancora[0], sy - ancora[1]) || 1;
+    return ([x, y]) => ({ k: limita(Math.hypot(x - ancora[0], y - ancora[1]) / d0, 0.1, 10), ax: ancora[0], ay: ancora[1] });
+  });
+}
+// angolo fra -180 e 180 gradi, agganciato ai multipli di 45 gradi quando è vicino (3,5 gradi)
+const aggancia = r => { r = Math.atan2(Math.sin(r), Math.cos(r)); const v = Math.round(r / (Math.PI / 4)) * Math.PI / 4; return Math.abs(r - v) < 0.06 ? v : r; };
+function iniziaRuota(e) {
+  maniglia(e, (r, [sx, sy]) => {
+    const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, a0 = Math.atan2(sy - cy, sx - cx);
+    return ([x, y]) => ({ r: aggancia(Math.atan2(y - cy, x - cx) - a0), ax: cx, ay: cy });
+  });
+}
+// due dita sulla selezione (2.5): pizzico per ridimensionare, rotazione delle dita per ruotare, spostamento insieme
+function dueDita(a, b) {
+  if (!SE.ids.length || !SE.box || SE.box.hidden || SE.op) return false;
+  const q = SE.box.getBoundingClientRect(), dentro = t => t.x >= q.left - 24 && t.x <= q.right + 24 && t.y >= q.top - 24 && t.y <= q.bottom + 24;
+  if (!dentro(a) && !dentro(b)) return false;
+  SE.g = { p: conPagina(SE.pagina), a0: [a.x, a.y], b0: [b.x, b.y], tr: null };
+  nascondi(true);
+  return true;
+}
+function muoviDueDita(a, b) {
+  const g = SE.g; if (!g) return;
+  const P = t => inPdf(g.p, t[0], t[1]), [a0, b0, a1, b1] = [P(g.a0), P(g.b0), P([a.x, a.y]), P([b.x, b.y])];
+  const v0 = [b0[0] - a0[0], b0[1] - a0[1]], v1 = [b1[0] - a1[0], b1[1] - a1[1]], c0 = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2], c1 = [(a1[0] + b1[0]) / 2, (a1[1] + b1[1]) / 2];
+  g.tr = { k: limita(Math.hypot(...v1) / (Math.hypot(...v0) || 1), 0.1, 10), r: aggancia(Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0])), ax: c0[0], ay: c0[1], dx: c1[0] - c0[0], dy: c1[1] - c0[1] };
+  anteprima(g.tr);
+}
+function fineDueDita() { const g = SE.g; SE.g = null; if (!g) return; if (g.tr) conferma_(g.tr); else { nascondi(false); pulisciViva(); posizionaBox(); } }
 EXTRA.seleziona = {
   giu(e) {
     const p = paginaSotto(e.clientX, e.clientY);
@@ -242,7 +300,7 @@ EXTRA.seleziona = {
   },
   annullaGesto() { if (SE.op?.mosso) { nascondi(false); pulisciViva(); } SE.op = null; },
   lascia: () => { svuota(); },
-  svuota, posiziona: () => posizionaBox(),
+  svuota, posiziona: () => posizionaBox(), dueDita, muoviDueDita, fineDueDita,
   tasto(e) {
     if (!SE.ids.length) return false;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); elimina(); return true; }
@@ -353,21 +411,23 @@ async function inserisciImmagine() {
   document.body.append(inp); inp.click();
 }
 // la firma: tratti disegnati in un riquadro, salvati sul dispositivo e inseriti come tratti di penna raggruppati
-function blocco(firma, finito) {
+function disegnaTratti(ctx, tratti) {
+  for (const t of tratti) {
+    const pts = []; for (let i = 0; i < t.p.length; i += 3) pts.push([t.p[i], t.p[i + 1], t.p[i + 2]]);
+    const o = getStroke(pts, { size: 4, thinning: 0.63, smoothing: 0.5, streamline: 0.3, simulatePressure: false, last: true }); if (o.length < 3) continue;
+    ctx.beginPath(); ctx.moveTo(o[0][0], o[0][1]); for (const q of o) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill();
+  }
+}
+function blocco() {
   const pad = el('canvas.blocco-firma', { 'aria-label': 'Riquadro per la firma' });
-  const tratti = firma ? firma.tratti.map(t => ({ ...t })) : [];
+  const tratti = [];
   let corrente = null;
   const ctx = pad.getContext('2d');
   const disegna = () => {
     const r = pad.getBoundingClientRect(), d = devicePixelRatio || 1;
     if (pad.width !== Math.round(r.width * d)) { pad.width = Math.round(r.width * d); pad.height = Math.round(r.height * d); }
     ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-    ctx.fillStyle = '#0E1D2A';
-    for (const t of [...tratti, corrente].filter(Boolean)) {
-      const pts = []; for (let i = 0; i < t.p.length; i += 3) pts.push([t.p[i], t.p[i + 1], t.p[i + 2]]);
-      const o = getStroke(pts, { size: 4, thinning: 0.63, smoothing: 0.5, streamline: 0.3, simulatePressure: false, last: true }); if (o.length < 3) continue;
-      ctx.beginPath(); ctx.moveTo(o[0][0], o[0][1]); for (const q of o) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill();
-    }
+    ctx.fillStyle = '#0E1D2A'; disegnaTratti(ctx, [...tratti, corrente].filter(Boolean));
   };
   const pos = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   pad.addEventListener('pointerdown', e => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch {} const [x, y] = pos(e); corrente = { p: [x, y, e.pointerType === 'pen' ? Math.max(0.05, e.pressure) : 0.55] }; disegna(); });
@@ -375,7 +435,15 @@ function blocco(firma, finito) {
   const fine = () => { if (corrente && corrente.p.length >= 6) tratti.push(corrente); corrente = null; disegna(); };
   pad.addEventListener('pointerup', fine); pad.addEventListener('pointercancel', fine);
   setTimeout(disegna, 50);
-  return { pad, tratti, pulisci: () => { tratti.length = 0; disegna(); }, misura: () => pad.getBoundingClientRect() };
+  return { pad, tratti, pulisci: () => { tratti.length = 0; disegna(); } };
+}
+// la firma su una tela grande quanto i suoi tratti (k pixel per pixel del riquadro), fondo trasparente: anteprima e PNG
+function telaFirma(f, k = 2) {
+  const xs = [], ys = []; for (const t of f.tratti) for (let i = 0; i < t.p.length; i += 3) { xs.push(t.p[i]); ys.push(t.p[i + 1]); }
+  const m = 6, x0 = Math.min(...xs) - m, y0 = Math.min(...ys) - m, w = Math.max(...xs) + m - x0, h = Math.max(...ys) + m - y0;
+  const c = el('canvas.tela-firma', { width: Math.ceil(w * k), height: Math.ceil(h * k) }), ctx = c.getContext('2d');
+  ctx.scale(k, k); ctx.translate(-x0, -y0); ctx.fillStyle = '#0E1D2A'; disegnaTratti(ctx, f.tratti);
+  return c;
 }
 function inserisciFirma(firma) {
   const xs = [], ys = []; for (const t of firma.tratti) for (let i = 0; i < t.p.length; i += 3) { xs.push(t.p[i]); ys.push(t.p[i + 1]); }
@@ -390,24 +458,36 @@ function inserisciFirma(firma) {
   scegliStrumento('seleziona').then(() => EXTRA.seleziona.selezionaSegni(nuovi));
   avviso('Firma inserita: trascinala dove serve');
 }
+// 2.5: più firme salvate (L.imp.firme). La firma unica delle versioni precedenti (L.imp.firma) diventa la prima.
+export const firmeSalvate = () => L.imp.firme || (L.imp.firma ? [{ id: 'firma', tratti: L.imp.firma.tratti }] : []);
+export async function salvaFirme(lista) { await impostaL('firme', lista); if (L.imp.firma) await impostaL('firma', null); }
+function esportaFirma(f, n) {
+  telaFirma(f, 4).toBlob(b => { if (b) { scarica(b, (INGLESE ? 'signature-' : 'firma-') + n + '.png'); avviso('Firma esportata in PNG'); } }, 'image/png');
+}
+function nuovaFirma() {
+  const b = blocco();
+  foglio({ titolo: 'Disegna la firma', sotto: 'Con la penna o con il dito. Resta salvata su questo dispositivo, insieme alle altre.', contenuto: el('div.riquadro-firma', null, b.pad), azioni: [
+    { testo: 'Cancella', fai: () => b.pulisci() },
+    { testo: 'Inserisci', primario: true, fai: async c => {
+      if (!b.tratti.length) { avviso('La firma è vuota.'); return; }
+      const f = { id: nuovoId(), tratti: b.tratti.map(t => ({ p: t.p.map(v => Math.round(v * 100) / 100) })) };
+      await salvaFirme([...firmeSalvate(), f]); c(); inserisciFirma(f);
+    } }] });
+}
 function firma() {
   if (!D.aperto) return;
-  const salvata = L.imp.firma;
-  const nuova = () => {
-    const b = blocco(null);
-    foglio({ titolo: 'Disegna la firma', sotto: 'Con la penna o con il dito. Resta salvata su questo dispositivo.', contenuto: el('div.riquadro-firma', null, b.pad), azioni: [
-      { testo: 'Cancella', fai: () => b.pulisci() },
-      { testo: 'Inserisci', primario: true, fai: async c => {
-        if (!b.tratti.length) { avviso('La firma è vuota.'); return; }
-        const f = { tratti: b.tratti.map(t => ({ p: t.p.map(v => Math.round(v * 100) / 100) })) };
-        await impostaL('firma', f); c(); inserisciFirma(f);
-      } }] });
-  };
-  if (!salvata) { nuova(); return; }
-  const anteprima_ = el('div.riquadro-firma.piccolo');
-  const b = blocco(salvata); b.pad.style.pointerEvents = 'none'; anteprima_.append(b.pad);
-  foglio({ titolo: 'Firma', contenuto: anteprima_, azioni: [
-    { testo: 'Disegnane una nuova', fai: c => { c(); setTimeout(nuova, 50); } },
-    { testo: 'Usa questa firma', primario: true, fai: c => { c(); inserisciFirma(salvata); } }] });
+  if (!firmeSalvate().length) { nuovaFirma(); return; }
+  const griglia = el('div.firme', { role: 'list' });
+  let chiudi = () => {};
+  const disegna = () => griglia.replaceChildren(...firmeSalvate().map((f, i) => el('div.voce-firma', { role: 'listitem' },
+    el('button.usa-firma', { type: 'button', 'aria-label': 'Inserisci la firma ' + (i + 1), title: 'Inserisci', onclick: () => { chiudi(); inserisciFirma(f); } }, telaFirma(f)),
+    el('div.azioni-firma', null,
+      bottoneIcona('scarica', 'Esporta in PNG', () => esportaFirma(f, i + 1)),
+      bottoneIcona('cestino', 'Elimina la firma', async () => {
+        await salvaFirme(firmeSalvate().filter(x => x.id !== f.id)); avviso('Firma eliminata');
+        if (firmeSalvate().length) disegna(); else chiudi();
+      })))));
+  disegna();
+  chiudi = foglio({ titolo: 'Firme', sotto: 'Tocca una firma per inserirla.', contenuto: griglia, azioni: [{ testo: 'Disegnane una nuova', primario: true, fai: c => { c(); setTimeout(nuovaFirma, 50); } }] }).chiudi;
 }
 EXTRA.inserisci = { immagine: inserisciImmagine, firma };

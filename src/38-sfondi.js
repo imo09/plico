@@ -45,10 +45,10 @@ export const MODELLI = [
   { id: 'quadretti', nome: 'Quadretti', motivo: 'quadretti', passo: 5 },
   { id: 'isometrico', nome: 'Isometrico', motivo: 'isometrico', passo: 6 },
   { id: 'pentagramma', nome: 'Pentagramma', motivo: 'pentagramma', passo: 2 },
-  { id: 'cornell', nome: 'Appunti Cornell', motivo: 'righe', passo: 8, cornell: true, testata: 22, data: true, titolo: 'Argomento' },
+  { id: 'cornell', nome: 'Appunti Cornell', motivo: 'righe', passo: 8, cornell: true, testata: 22, data: true, titolo: 'Topic' },
   { id: 'colonne', nome: 'Due colonne', motivo: 'righe', passo: 7, colonne: 2, testata: 18, data: true },
-  { id: 'attivita', nome: 'Lista attività', motivo: 'righe', passo: 9, caselle: true, testata: 22, data: true, titolo: 'Da fare' },
-  { id: 'riunione', nome: 'Riunione', motivo: 'righe', passo: 8, testata: 34, data: true, titolo: 'Riunione', agenda: 'riunione' },
+  { id: 'attivita', nome: 'Lista attività', motivo: 'righe', passo: 9, caselle: true, testata: 22, data: true, titolo: 'To do' },
+  { id: 'riunione', nome: 'Riunione', motivo: 'righe', passo: 8, testata: 34, data: true, titolo: 'Meeting', agenda: 'riunione' },
   { id: 'giorno', nome: 'Planner giornaliero', motivo: 'righe', passo: 8, testata: 22, data: true, agenda: 'giorno' },
   { id: 'settimana', nome: 'Planner settimanale', motivo: 'bianco', testata: 18, agenda: 'settimana' }
 ];
@@ -64,7 +64,9 @@ const n2 = v => (Math.round(v * 100) / 100).toString();
 const rgbPdf = h => { const c = /^#?([0-9a-f]{6})$/i.exec(h || '') ? h.replace('#', '') : 'C9D1D3'; return [0, 2, 4].map(i => n2(parseInt(c.slice(i, i + 2), 16) / 255)).join(' '); };
 // carta scura (lavagna): linee chiare
 const scura = h => { const c = (h || '#FFFFFF').replace('#', ''); const [r, g, b] = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b < 110; };
-export const GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica', 'Note'];
+// 2.5: le scritte stampate sui fogli sono solo in inglese, in qualsiasi lingua dell'app (i titoli italiani dei modelli personali passano in inglese)
+export const GIORNI = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Notes'];
+const TITOLI_VECCHI = { Argomento: 'Topic', 'Da fare': 'To do', Riunione: 'Meeting' };
 
 // forme del foglio in punti, origine in alto a sinistra: { linee: [x0,y0,x1,y1,larg,colore], punti: [x,y,r,colore], rett: [x,y,w,h,larg,colore], testi: [x,y,corpo,testo,colore] }
 export function forme(spec, L, A) {
@@ -76,8 +78,8 @@ export function forme(spec, L, A) {
   // testata: riga di separazione, titolo e data
   if (top) {
     linee.push([bordo * 0.6, top, L - bordo * 0.6, top, sp * 1.6, forte]);
-    if (s.titolo) testi.push([bordo * 0.6, top - 6, 9, s.titolo, forte]);
-    if (s.data) { const x = L - bordo * 0.6 - 120; testi.push([x, top - 6, 9, 'Data', forte]); linee.push([x + 26, top - 5, L - bordo * 0.6, top - 5, sp, col]); }
+    if (s.titolo) testi.push([bordo * 0.6, top - 6, 9, TITOLI_VECCHI[s.titolo] || s.titolo, forte]);
+    if (s.data) { const x = L - bordo * 0.6 - 120; testi.push([x, top - 6, 9, 'Date', forte]); linee.push([x + 26, top - 5, L - bordo * 0.6, top - 5, sp, col]); }
   }
   const y0 = top ? top + passo * 0.8 : passo, fondo = A - (s.motivo === 'pentagramma' ? 30 : 0);
   // aree del foglio: colonne e Cornell
@@ -85,7 +87,7 @@ export function forme(spec, L, A) {
   if (s.cornell) {
     const x = L * 0.3, yRiass = A * 0.79;
     linee.push([x, top || 0, x, yRiass, sp * 1.6, forte], [0, yRiass, L, yRiass, sp * 1.6, forte]);
-    testi.push([10, (top || 0) + 14, 8, 'Parole chiave', forte], [10, yRiass + 14, 8, 'Riassunto', forte]);
+    testi.push([10, (top || 0) + 14, 8, 'Keywords', forte], [10, yRiass + 14, 8, 'Summary', forte]);
   }
   if (s.colonne > 1) {
     const n = Math.min(4, s.colonne | 0), g = 8, w = (L - 2 * bordo * 0.6 - (n - 1) * g) / n;
@@ -100,7 +102,7 @@ export function forme(spec, L, A) {
       rett.push([x + 3, y + 3, w - 6, h - 6, sp * 1.2, forte]); testi.push([x + 10, y + 18, 10, g, forte]);
       for (let r = y + 30; r < y + h - 10; r += 7 * MM) linee.push([x + 10, r, x + w - 10, r, sp, col]);
     });
-    testi.push([m, top - 6, 9, 'Settimana dal', forte]); linee.push([m + 62, top - 5, m + 200, top - 5, sp, col]);
+    testi.push([m, top - 6, 9, 'Week of', forte]); linee.push([m + 62, top - 5, m + 200, top - 5, sp, col]);
     return { carta: s.carta, linee, punti, rett, testi };
   }
   if (agenda === 'giorno') {
@@ -111,7 +113,7 @@ export function forme(spec, L, A) {
   }
   if (agenda === 'riunione') {
     const m = bordo * 0.6;
-    testi.push([m, 26, 8, 'Partecipanti', forte]); linee.push([m + 58, 27, L - m, 27, sp, col]);
+    testi.push([m, 26, 8, 'Participants', forte]); linee.push([m + 58, 27, L - m, 27, sp, col]);
   }
   const xIni = s.margine ? bordo + 14 : 0;
   if (s.margine) linee.push([bordo + 6, 0, bordo + 6, A, sp * 1.3, margineCol]);
@@ -172,7 +174,7 @@ export function flusso(spec, L, A) {
     const perColore = new Map(); for (const p of f.punti) { if (!perColore.has(p[3])) perColore.set(p[3], []); perColore.get(p[3]).push(p); }
     for (const [col, lista] of perColore) { c += `${rgbPdf(col)} RG ${n2(lista[0][2] * 2)} w 1 J\n`; for (const [x, y] of lista) c += `${n2(x)} ${Y(y)} m ${n2(x)} ${Y(y)} l\n`; c += 'S\n'; }
   }
-  for (const [x, y, corpo, tx, col] of f.testi) c += `BT ${rgbPdf(col)} rg /F1 ${n2(corpo)} Tf ${n2(x)} ${Y(y)} Td (${testoPdf(t(tx))}) Tj ET\n`;
+  for (const [x, y, corpo, tx, col] of f.testi) c += `BT ${rgbPdf(col)} rg /F1 ${n2(corpo)} Tf ${n2(x)} ${Y(y)} Td (${testoPdf(tx)}) Tj ET\n`;
   return { flusso: c, testi: f.testi.length > 0 };
 }
 
@@ -185,6 +187,6 @@ export function disegna(ctx, spec, L, A, k = 1) {
   for (const [x0, y0, x1, y1, w, col] of f.linee) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(w, 0.6 / k); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
   for (const [x, y, w, h, lw, col] of f.rett) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(lw, 0.6 / k); ctx.strokeRect(x, y, w, h); }
   for (const [x, y, r, col] of f.punti) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, Math.max(r, 0.7 / k), 0, Math.PI * 2); ctx.fill(); }
-  for (const [x, y, corpo, tx, col] of f.testi) { ctx.fillStyle = col; ctx.font = corpo + 'px Helvetica, Arial, sans-serif'; ctx.fillText(t(tx), x, y); }
+  for (const [x, y, corpo, tx, col] of f.testi) { ctx.fillStyle = col; ctx.font = corpo + 'px Helvetica, Arial, sans-serif'; ctx.fillText(tx, x, y); }
   ctx.restore();
 }

@@ -60,18 +60,33 @@ export async function componi(pdfjs, base, segni, opzioni = {}) {
         metti({ ...comune, annotationType: T.HIGHLIGHT, rect: rettangolo([poli], 1), color: rgb(s.colore), opacity: 1, thickness: s.spessore, outlines: { outline: linea(poli), points: [asseDi(s)] } });
       }
       for (const s of lista) if (s.tipo === 'immagine' && s.dati) {                   // 2b. immagini e firme in immagine (2.2): timbro con la bitmap
-        metti({ ...comune, annotationType: T.STAMP, bitmapId: 'plico_' + s.id, bitmap: await bitmapDa(s.dati), rect: s.rett, isSvg: false });
+        const bmp = await bitmapDa(s.dati), g = s.rot ? await ruotata(s, bmp.width / (s.rett[2] - s.rett[0]), (c, w, h) => c.drawImage(bmp, 0, 0, w, h)) : { bitmap: bmp, rect: s.rett };
+        metti({ ...comune, annotationType: T.STAMP, bitmapId: 'plico_' + s.id, bitmap: g.bitmap, rect: g.rect, isSvg: false });
       }
       const perColore = new Map();                                                    // 3. penna e forme: un timbro vettoriale per colore
       for (const s of lista) if (s.tipo === 'tratto' && s.strumento !== 'evidenziatore') { if (!perColore.has(s.colore)) perColore.set(s.colore, []); perColore.get(s.colore).push(contorno(s)); }
       for (const [colore, poli] of perColore) metti({ ...comune, annotationType: T.SIGNATURE, isSignature: true, areContours: true, rect: rettangolo(poli, 1), color: rgb(colore), thickness: 0, lines: poli.map(linea) });
-      for (const s of lista) if (s.tipo === 'testo')                                  // 4. testo da tastiera (sopra)
-        metti({ ...comune, annotationType: T.FREETEXT, rect: s.rett, color: rgb(s.colore), fontSize: s.corpo, value: s.testo });
+      for (const s of lista) if (s.tipo === 'testo') {                                // 4. testo da tastiera (sopra)
+        const righe = righeTesto(s.testo, s.corpo, s.largh);
+        if (!s.rot) { metti({ ...comune, annotationType: T.FREETEXT, rect: s.rett, color: rgb(s.colore), fontSize: s.corpo, value: righe.join('\n') }); continue; }
+        const g = await ruotata(s, 4, (c, w, h, k) => { c.font = s.corpo * k + 'px ' + FONT_TESTO; c.fillStyle = s.colore; righe.forEach((r, i) => c.fillText(r, 0, s.corpo * k * (1 + i * 1.35))); });   // 2.5: testo ruotato come timbro
+        metti({ ...comune, annotationType: T.STAMP, bitmapId: 'plico_' + s.id, bitmap: g.bitmap, rect: g.rect, isSvg: false });
+      }
     }
     return await doc.saveDocument();
   } finally { await compito.destroy(); }
 }
 
+// 2.5: immagine o testo ruotati -> bitmap già ruotata e riquadro che la contiene (le note PDF di pdf.js non ruotano di angoli qualsiasi)
+async function ruotata(s, k, disegna) {
+  const [a, b, c, d] = s.rett, w = c - a, h = d - b, co = Math.abs(Math.cos(s.rot)), si = Math.abs(Math.sin(s.rot));
+  const bw = w * co + h * si, bh = w * si + h * co, cx = (a + c) / 2, cy = (b + d) / 2;
+  k = Math.max(1, Math.min(6, k, 4000 / Math.max(bw, bh)));
+  const tela = new OffscreenCanvas(Math.ceil(bw * k), Math.ceil(bh * k)), ctx = tela.getContext('2d');
+  ctx.translate(tela.width / 2, tela.height / 2); ctx.rotate(-s.rot); ctx.translate(-w * k / 2, -h * k / 2);
+  disegna(ctx, w * k, h * k, k);
+  return { bitmap: await createImageBitmap(tela), rect: [cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2] };
+}
 async function bitmapDa(dati) {   // data URL -> ImageBitmap, senza fetch (la regola di sicurezza non apre data: alle connessioni)
   const [testa, b64] = dati.split(','), tipo = (/data:([^;]+)/.exec(testa) || [])[1] || 'image/png';
   return createImageBitmap(new Blob([daBase64(b64)], { type: tipo }));
@@ -183,11 +198,29 @@ export function precaricaImmagini(lista) {
 }
 export const FONT_TESTO = 'Helvetica, Arial, "Liberation Sans", sans-serif';
 let misuratore = null;
-export function misuraTesto(testo, corpo) {   // in punti PDF, con le stesse regole del FreeText di pdf.js (interlinea 1,35)
+// righe del testo: con "largh" (punti PDF, 2.5) le parole vanno a capo dentro il riquadro, come nella casella mentre scrivi
+export function righeTesto(testo, corpo, largh) {
   misuratore ||= document.createElement('canvas').getContext('2d');
   misuratore.font = corpo + 'px ' + FONT_TESTO;
-  const righe = String(testo).split('\n');
-  return { w: Math.max(4, ...righe.map(r => misuratore.measureText(r).width)) + 2, h: righe.length * 1.35 * corpo };
+  const out = [];
+  for (const riga of String(testo).split('\n')) {
+    if (!largh) { out.push(riga); continue; }
+    let r = '';
+    for (let parola of riga.split(/(?<=\s)/)) {
+      if (r && misuratore.measureText(r + parola.trimEnd()).width > largh - 2) { out.push(r.trimEnd()); r = ''; }
+      while (misuratore.measureText(parola.trimEnd()).width > largh - 2 && parola.length > 1) {   // parola più larga del riquadro: si spezza
+        let i = 1; while (i < parola.length && misuratore.measureText(parola.slice(0, i + 1)).width <= largh - 2) i++;
+        out.push(parola.slice(0, i)); parola = parola.slice(i);
+      }
+      r += parola;
+    }
+    out.push(r.trimEnd());
+  }
+  return out;
+}
+export function misuraTesto(testo, corpo, largh) {   // in punti PDF, con le stesse regole del FreeText di pdf.js (interlinea 1,35)
+  const righe = righeTesto(testo, corpo, largh);
+  return { w: largh || Math.max(4, ...righe.map(r => misuratore.measureText(r).width)) + 2, h: righe.length * 1.35 * corpo, righe };
 }
 // disegna i segni di una pagina su un contesto: sx, sy = pixel della tela per px CSS del viewport
 // ordine (punto 116): evidenziazioni, immagini, penna e forme, testo
@@ -215,8 +248,9 @@ export function disegnaSegni(ctx, lista, viewport, sx, sy, { evidenziatori = tru
   ctx.save(); ctx.setTransform(sx, 0, 0, sy, 0, 0);
   for (const s of vivi) if (s.tipo === 'immagine') {
     const img = immagineDi(s.dati); if (!img) continue;
-    const [a, b] = inVista(s.rett[0], s.rett[3]), [c, d] = inVista(s.rett[2], s.rett[1]);
-    ctx.drawImage(img, Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b));
+    const [a, b] = inVista(s.rett[0], s.rett[3]), [c, d] = inVista(s.rett[2], s.rett[1]), w = Math.abs(c - a), h = Math.abs(d - b);
+    ctx.save(); ctx.translate((a + c) / 2, (b + d) / 2); ctx.rotate(-(s.rot || 0));
+    ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
   }
   ctx.restore();
   ctx.save(); ctx.setTransform(sx, 0, 0, sy, 0, 0); ctx.transform(...viewport.transform);
@@ -224,9 +258,11 @@ export function disegnaSegni(ctx, lista, viewport, sx, sy, { evidenziatori = tru
   ctx.restore();
   ctx.save(); ctx.setTransform(sx, 0, 0, sy, 0, 0);
   for (const s of vivi) if (s.tipo === 'testo' && s.testo) {
-    const fs = s.corpo * viewport.scale, [x, y] = inVista(s.rett[0], s.rett[3]);
+    const fs = s.corpo * viewport.scale, [x, y] = inVista(s.rett[0], s.rett[3]), [x2, y2] = inVista(s.rett[2], s.rett[1]);
+    ctx.save(); ctx.translate((x + x2) / 2, (y + y2) / 2); ctx.rotate(-(s.rot || 0)); ctx.translate(-(x + x2) / 2, -(y + y2) / 2);
     ctx.font = fs + 'px ' + FONT_TESTO; ctx.fillStyle = s.colore; ctx.textBaseline = 'alphabetic';
-    s.testo.split('\n').forEach((r, i) => ctx.fillText(r, x, y + fs + i * 1.35 * fs));
+    righeTesto(s.testo, s.corpo, s.largh).forEach((r, i) => ctx.fillText(r, x, y + fs + i * 1.35 * fs));
+    ctx.restore();
   }
   ctx.restore();
 }

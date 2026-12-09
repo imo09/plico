@@ -11,7 +11,7 @@ export const D = { aperto: false, scheda: null, segni: [], compito: null, doc: n
 // ---------- 2.3: la penna e il tasto Indietro ----------
 // Su alcuni tablet Samsung il tasto della S Pen arriva al browser anche come "Indietro": prima chiudeva il documento.
 // Finché un documento è aperto c'è un livello di fondo che intercetta Indietro: se la penna era appena vicina allo schermo
-// lo ignora; altrimenti esce dallo schermo intero, poi da Scrittura, e solo dopo torna alla libreria.
+// lo ignora (in Scrittura accende o spegne la gomma, 2.5); altrimenti esce dallo schermo intero, poi da Scrittura, e solo dopo torna alla libreria.
 const pennaRecente = () => performance.now() - D.ultimaPenna < 1500;
 for (const t of ['pointerdown', 'pointermove', 'pointerover', 'pointerup']) addEventListener(t, e => { if (e.pointerType === 'pen') D.ultimaPenna = performance.now(); }, { capture: true, passive: true });
 let guardiaDoc = null;
@@ -20,7 +20,7 @@ function armaGuardiaDoc() {
   guardiaDoc = apriLivello(motivo => {
     guardiaDoc = null;
     if (motivo !== 'indietro' || !D.aperto) return;
-    if (pennaRecente()) { armaGuardiaDoc(); return; }
+    if (pennaRecente()) { if (D.stato === 'scrittura') emetti('penna:indietro'); armaGuardiaDoc(); return; }   // 2.5: in Scrittura diventa la gomma
     if (D.intero) { schermoIntero(false); armaGuardiaDoc(); return; }
     if (D.stato === 'scrittura') { impostaStato('lettura', { daUtente: true }); armaGuardiaDoc(); return; }
     indietro();
