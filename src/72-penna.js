@@ -1,6 +1,6 @@
 // Diagnostica della penna (2.2): che cosa arriva dal dispositivo mentre scrivi. Percorso #penna, dalle Impostazioni.
 import { $, el, numero } from './20-base.js';
-import { bottoneIcona, indietro } from './25-interfaccia.js';
+import { bottoneIcona, indietro, apriLivello } from './25-interfaccia.js';
 import { getStroke } from './35-freehand.js';
 
 const NOMI = { pen: 'Penna', touch: 'Dito', mouse: 'Mouse' };
@@ -8,7 +8,7 @@ export function mostraPenna() {
   const valori = {};
   const riga = (k, t) => { valori[k] = el('dd', { testo: '-' }); return [el('dt', { testo: t }), valori[k]]; };
   const lettura = el('dl.lettura-penna', null, riga('tipo', 'Tipo'), riga('pressione', 'Pressione'), riga('inclinazione', 'Inclinazione'), riga('tasti', 'Tasti premuti'),
-    riga('laterale', 'Tasto laterale'), riga('vicina', 'Vicina allo schermo'), riga('frequenza', 'Eventi al secondo'), riga('intermedi', 'Punti per evento'), riga('previsti', 'Punti previsti'));
+    riga('laterale', 'Tasto laterale'), riga('vicina', 'Vicina allo schermo'), riga('frequenza', 'Eventi al secondo'), riga('intermedi', 'Punti per evento'), riga('previsti', 'Punti previsti'), riga('segnali', 'Altri segnali'));
   const barra = el('span.barra-pressione', null, el('i'));
   const pad = el('canvas.blocco-prova', { 'aria-label': 'Riquadro per provare la penna' });
   const tratti = []; let corrente = null, eventi = [], laterale = false;
@@ -45,12 +45,22 @@ export function mostraPenna() {
   const su = e => { mostra(e, 'su'); if (corrente) tratti.push(corrente); corrente = null; disegna(); };
   pad.addEventListener('pointerup', su); pad.addEventListener('pointercancel', su);
   pad.addEventListener('pointerleave', e => mostra(e, 'esce'));
-  pad.addEventListener('contextmenu', e => e.preventDefault());
+  // 2.5: segnali che il tasto della S Pen può mandare al posto dei bit dei tasti: menu contestuale, tasti, Indietro
+  const ultimi = [], segnala = t => { ultimi.unshift(t); ultimi.length = Math.min(ultimi.length, 4); valori.segnali.textContent = ultimi.join(' - '); };
+  pad.addEventListener('contextmenu', e => { e.preventDefault(); segnala('Menu contestuale (' + (NOMI[e.pointerType] || e.pointerType || '-') + ', tasto ' + e.button + ')'); });
+  const tasto = e => { if (!pad.isConnected) { removeEventListener('keydown', tasto, true); return; } segnala('Tasto ' + (e.key || e.code || e.keyCode)); };
+  addEventListener('keydown', tasto, true);
+  let ultimaPenna = -1e9; pad.addEventListener('pointermove', e => { if (e.pointerType === 'pen') ultimaPenna = performance.now(); });
+  const arma = () => apriLivello(m => {
+    if (m !== 'indietro' || !pad.isConnected) return;
+    if (performance.now() - ultimaPenna < 1500) { segnala('Indietro'); arma(); } else indietro('#impostazioni');
+  }, { fondo: true });
+  setTimeout(arma, 0);
   const pulisci = el('button.btn.piccolo', { type: 'button', testo: 'Cancella', onclick: () => { tratti.length = 0; laterale = false; disegna(); } });
   const radice = el('div.impostazioni', null,
     el('header.testa-doc', null, bottoneIcona('indietro', 'Torna alle impostazioni', () => indietro('#impostazioni')), el('h1', { testo: 'Prova la penna' })),
     el('div.corpo', null, el('div.colonna.prova-penna', null,
-      el('p.nota-penna', { testo: 'Scrivi nel riquadro. Premi il tasto laterale della S Pen per vedere se plico lo riconosce; avvicina la penna senza toccare per la sospensione.' }),
+      el('p.nota-penna', { testo: 'Scrivi nel riquadro. Premi il tasto laterale della S Pen per vedere se plico lo riconosce, toccando lo schermo e anche con la penna sospesa; avvicina la penna senza toccare per la sospensione. In Altri segnali compare ciò che il tablet manda al posto del tasto.' }),
       el('div.sezione', null, el('div.riquadro-prova', null, pad), el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Pressione' }), barra), pulisci)),
       el('div.sezione', null, lettura))));
   $('#app').replaceChildren(radice);

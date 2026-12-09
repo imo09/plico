@@ -601,12 +601,13 @@ function barraSelezione() {
 addEventListener('keydown', e => { if (e.key === 'Escape' && radice?.isConnected && L.modoSel && !document.querySelector('.velo')) { e.preventDefault(); esciSelezione(); } });
 // trascinamento (tablet e PC): documenti e cartelle su una cartella del pannello, un riquadro o "Tutti i documenti"
 const TIPO_TRASCINA = 'application/x-plico';
-function trascinabile(nodo, k) {
+function trascinabile(nodo, k, solo = false) {   // solo: trascina solo questo elemento, senza toccare la selezione (cartelle del pannello)
   nodo.draggable = true;
   nodo.addEventListener('dragstart', e => {
-    if (!L.sel.has(k)) { L.sel.clear(); L.sel.add(k); }
-    e.dataTransfer.setData(TIPO_TRASCINA, JSON.stringify([...L.sel])); e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', [...L.sel].length + ' elementi');
+    if (!solo && !L.sel.has(k)) { L.sel.clear(); L.sel.add(k); }
+    e.stopPropagation();
+    e.dataTransfer.setData(TIPO_TRASCINA, JSON.stringify(solo ? [k] : [...L.sel])); e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', (solo ? 1 : [...L.sel].length) + ' elementi');
   });
 }
 function bersaglio(nodo, dove) {
@@ -629,24 +630,32 @@ function premiEScegli(nodo, k) {
     gesto = { id: e.pointerId, x: e.clientX, y: e.clientY, attivo: false, fantasma: null, sopra: null };
   });
 }
+// 2.5: cartella del pannello. Pressione lunga e trascinamento: la cartella va dentro un'altra; pressione lunga senza muoversi: il menu
+function premiCartella(nodo, c) {
+  pressioneLunga(nodo, e => {
+    if (e.type === 'contextmenu' && (!e.pointerType || e.pointerType === 'mouse')) { menuCartella(c, nodo); return; }
+    gesto = { id: e.pointerId, x: e.clientX, y: e.clientY, attivo: false, fantasma: null, sopra: null, chiavi: ['c:' + c.id], fermo: () => menuCartella(c, nodo) };
+  });
+}
 function fineGesto(e, annullato) {
   const g = gesto; gesto = null; if (!g) return;
   g.fantasma?.remove(); g.sopra?.classList.remove('bersaglio');
-  if (g.attivo && !annullato && g.sopra) { spostaElementi([...L.sel], g.sopra.dataset.dove || null); return; }
+  if (g.attivo && !annullato && g.sopra) { spostaElementi(g.chiavi || [...L.sel], g.sopra.dataset.dove || null); return; }
+  if (!g.attivo && !annullato && g.fermo) { g.fermo(); return; }
   ridisegna();
 }
 addEventListener('pointermove', e => {
   const g = gesto; if (!g || (g.id !== undefined && e.pointerId !== g.id)) return;
   if (!g.attivo && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) {
     g.attivo = true;
-    const n = L.sel.size, primo = elementiScelti().docs[0] || elementiScelti().cartelle[0];
-    g.fantasma = el('div.fantasma', { 'aria-hidden': 'true' }, icona(elementiScelti().docs.length ? 'documenti' : 'cartella'), el('span', { testo: n === 1 && primo ? primo.nome : n + ' elementi' }));
+    const n = g.chiavi ? 1 : L.sel.size, primo = g.chiavi ? cartellaViva(g.chiavi[0].slice(2)) : elementiScelti().docs[0] || elementiScelti().cartelle[0];
+    g.fantasma = el('div.fantasma', { 'aria-hidden': 'true' }, icona(!g.chiavi && elementiScelti().docs.length ? 'documenti' : 'cartella'), el('span', { testo: n === 1 && primo ? primo.nome : n + ' elementi' }));
     document.body.append(g.fantasma);
   }
   if (!g.attivo) return;
   g.fantasma.style.transform = `translate(${e.clientX + 14}px, ${e.clientY - 22}px)`;
   const sotto = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-dove]');
-  if (sotto !== g.sopra) { g.sopra?.classList.remove('bersaglio'); g.sopra = sotto && !L.sel.has('c:' + sotto.dataset.dove) ? sotto : null; g.sopra?.classList.add('bersaglio'); }
+  if (sotto !== g.sopra) { g.sopra?.classList.remove('bersaglio'); g.sopra = sotto && !(g.chiavi || [...L.sel]).includes('c:' + sotto.dataset.dove) ? sotto : null; g.sopra?.classList.add('bersaglio'); }
 });
 addEventListener('pointerup', e => { if (gesto && e.pointerId === gesto.id) fineGesto(e, false); });
 addEventListener('pointercancel', e => { if (gesto && e.pointerId === gesto.id) fineGesto(e, true); });
@@ -717,6 +726,22 @@ function statoVuoto(titolo, testo, azioni = []) {
   return el('div.vuoto', null, el('span.grande', null, icona('documenti')), el('h2', { testo: titolo }), testo ? el('p', { testo }) : null,
     azioni.length ? el('div.azioni', null, azioni.map(a => el('button.btn' + (a.primario ? '.primario' : ''), { type: 'button', testo: a.testo, onclick: a.fai }))) : null);
 }
+// 2.5: cartelle chiuse nell'albero (pannello e vista Cartelle): la freccia apre e chiude le sottocartelle
+const chiusa = c => (L.imp.cartelleChiuse || []).includes(c.id);
+function freccia(c) {
+  if (!figlieDi(c.id).length) return el('span.freccia', { 'aria-hidden': 'true' });
+  const f = el('span.freccia', { role: 'button', tabindex: '0', 'aria-label': 'Apri o chiudi la cartella', 'aria-expanded': String(!chiusa(c)) }, icona(chiusa(c) ? 'avanti' : 'giu'));
+  const cambia = async e => {
+    e.preventDefault(); e.stopPropagation();
+    const lista = new Set(L.imp.cartelleChiuse || []);
+    if (lista.has(c.id)) lista.delete(c.id); else lista.add(c.id);
+    await impostaL('cartelleChiuse', [...lista]); mostraLibreria();
+  };
+  f.addEventListener('click', cambia);
+  f.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') cambia(e); });
+  f.addEventListener('pointerdown', e => e.stopPropagation());
+  return f;
+}
 function voce(icn, etichetta, conta, attiva, fai, extra) {
   return el('button.voce', { type: 'button', 'aria-current': attiva ? 'page' : null, onclick: fai, ...extra }, icona(icn), el('span.etichetta', { testo: etichetta }), conta !== null ? el('span.conta', { testo: String(conta) }) : null);
 }
@@ -731,10 +756,11 @@ function pannello() {
     for (const c of figlieDi(idc)) {
       const t = colore(c.colore);
       const b = el('button.voce', { type: 'button', 'aria-current': L.vista === 'cartella' && L.cartella === c.id ? 'page' : null, style: { paddingLeft: (14 + Math.min(livello, 4) * 16) + 'px' }, onclick: () => vai('#cartella-' + c.id) },
-        el('span.ico-pannello', { style: { color: t.colore } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.conta', { testo: String(docsIn(c.id).length) }));
-      pressioneLunga(b, () => menuCartella(c, b));
+        freccia(c), el('span.ico-pannello', { style: { color: t.colore } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.conta', { testo: String(docsIn(c.id).length) }));
+      premiCartella(b, c);
+      if (puoTrascinare()) trascinabile(b, chiaveCartella(c), true);
       bersaglio(b, c.id);
-      p.append(b); giro(c.id, livello + 1);
+      p.append(b); if (!chiusa(c)) giro(c.id, livello + 1);
     }
   };
   giro(null, 0);
@@ -821,8 +847,8 @@ export function mostraLibreria() {
         const t = colore(c.colore);
         const k = chiaveCartella(c); L.ordine.push(k);
         const b = el('button.riga-cartella' + (L.sel.has(k) ? '.scelto' : ''), { type: 'button', style: { paddingLeft: (4 + Math.min(livello, 4) * 20) + 'px' }, 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null, onclick: e => clicElemento(e, k, () => vai('#cartella-' + c.id)) },
-          segnoScelto(k), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.mono', { testo: String(docsIn(c.id).length) }));
-        premiEScegli(b, k); bersaglio(b, c.id); lista.append(b); giro(c.id, livello + 1); } };
+          segnoScelto(k), freccia(c), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.mono', { testo: String(docsIn(c.id).length) }));
+        premiEScegli(b, k); if (puoTrascinare()) trascinabile(b, k); bersaglio(b, c.id); lista.append(b); if (!chiusa(c)) giro(c.id, livello + 1); } };
       giro(null, 0);
       lista.append(el('button.riga-cartella', { type: 'button', onclick: () => nuovaCartella(null) }, el('span.icona-cartella', { style: { background: 'var(--carta)' } }, icona('nuovaCartella')), el('span.etichetta', { testo: 'Nuova cartella' })));
       const cest = [...L.docs.values()].filter(d => d.eliminato && !d.rimosso).length;

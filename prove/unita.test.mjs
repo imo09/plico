@@ -146,3 +146,42 @@ test('Markdown e testo diventano un PDF valido', async () => {
   assert.ok((t2.match(/\/Type \/Page\b/g) || []).length > 3);
   assert.ok(_prova.blocchiMarkdown('# A\n\ntesto').length >= 2);
 });
+
+// ---- 2.5 ----
+import { riconosci as riconosciForma, angoliDi } from '../src/36-segni.js';
+test('riconosci: cerchio e rettangolo a mano sì, arco e scarabocchio no', () => {
+  const c = [], r = [], arco = [], sc = [];
+  for (let i = 0; i <= 60; i++) { const t = i / 60 * Math.PI * 2.06; c.push(100 + 40 * Math.cos(t) + Math.sin(i), 100 + 30 * Math.sin(t), 0.5); }
+  const v = [[0, 0], [80, 0], [80, 50], [0, 50], [2, 3]];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 15; i++) { const a = v[k], b = v[k + 1], t = i / 15; r.push(a[0] + (b[0] - a[0]) * t + Math.sin(i), a[1] + (b[1] - a[1]) * t + Math.cos(i), 0.5); }
+  for (let i = 0; i <= 30; i++) { const t = i / 30 * Math.PI; arco.push(40 * Math.cos(t), 40 * Math.sin(t), 0.5); }
+  for (let i = 0; i <= 40; i++) sc.push(Math.sin(i * 1.7) * 30, Math.cos(i * 2.3) * 30, 0.5);
+  assert.equal(riconosciForma(c)?.tipo, 'ellisse');
+  assert.equal(riconosciForma(r)?.tipo, 'rettangolo');
+  assert.equal(riconosciForma(arco), null);
+  assert.equal(riconosciForma(sc), null);
+  assert.equal(riconosciForma(forma('rettangolo', [0, 0], [60, 40]))?.tipo, 'rettangolo');
+});
+test('trasforma con rotazione: tratti, immagini e testi', () => {
+  const s = segno('m1', 1, { punti: new Float32Array([10, 0, 0.5, 20, 0, 0.5]) });
+  const t = trasforma(s, { r: Math.PI / 2, ax: 0, ay: 0 });
+  assert.deepEqual(Array.from(t.punti).map(v => Math.round(v)), [0, 10, 1, 0, 20, 1]);
+  const img = { tipo: 'immagine', rett: [0, 0, 100, 50] }, i2 = trasforma(img, { r: Math.PI / 2, ax: 50, ay: 25 });
+  assert.deepEqual(i2.rett, [0, 0, 100, 50]);
+  assert.equal(i2.rot, 1.5708);
+  assert.deepEqual(rettDi(i2).map(Math.round), [25, -25, 75, 75]);
+  assert.equal(angoliDi(i2).length, 4);
+  assert.equal(tocca(i2, 50, 70, 1), true);
+  assert.equal(tocca(i2, 95, 25, 1), false);
+  const tx = trasforma({ tipo: 'testo', rett: [0, 0, 100, 20], corpo: 12, largh: 100 }, { k: 2, r: -Math.PI / 2, ax: 50, ay: 10 });
+  assert.equal(tx.largh, 200); assert.equal(tx.corpo, 24); assert.equal(tx.rot, -1.5708);
+  assert.equal(trasforma(i2, { r: -Math.PI / 2, ax: 50, ay: 25 }).rot, undefined);
+});
+test('modelli dei fogli: scritte stampate in inglese', () => {
+  const testi = id => forme(id, 595.28, 841.89).testi.map(t => t[3]);
+  assert.ok(testi('cornell').includes('Topic') && testi('cornell').includes('Keywords') && testi('cornell').includes('Summary') && testi('cornell').includes('Date'));
+  assert.ok(testi('attivita').includes('To do'));
+  assert.ok(testi('settimana').includes('Monday') && testi('settimana').includes('Week of'));
+  assert.ok(testi('riunione').includes('Meeting') && testi('riunione').includes('Participants'));
+  assert.ok(forme({ testata: 20, titolo: 'Argomento' }, 595, 842).testi.some(t => t[3] === 'Topic'));
+});

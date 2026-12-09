@@ -549,6 +549,138 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
     vero(!q.errori.length, q.errori.join(' / '));
     await c2.close();
   });
+  // ---- 2.5 ----
+  const ultimo = (p, doc, filtro = {}) => p.evaluate(({ doc, filtro }) => new Promise(ok => { const r = indexedDB.open('plico'); r.onsuccess = () => { const t = r.result.transaction('segni').objectStore('segni').index('doc').getAll(doc);
+    t.onsuccess = () => { const v = t.result.filter(s => !s.eliminato && Object.keys(filtro).every(k => s[k] === filtro[k])).sort((a, b) => a.modificato - b.modificato).pop(); ok(v ? { ...v, punti: v.punti ? Array.from(v.punti) : null } : null); r.result.close(); }; }; }), { doc, filtro });
+  async function trattoTenuto(p, punti, attesa = 800) {   // come tratto(), ma la penna resta giù ferma prima di alzarsi
+    await p.evaluate(punti => {
+      const c = document.querySelector('.visore'), w = c.querySelector('.page[data-page-number="1"] .canvasWrapper'), pg = w.getBoundingClientRect();
+      const ev = (n, [x, y], b) => c.dispatchEvent(new PointerEvent(n, { pointerId: 9, pointerType: 'pen', isPrimary: true, pressure: b ? 0.6 : 0, buttons: b, button: n === 'pointermove' ? -1 : 0, clientX: pg.left + x * pg.width, clientY: pg.top + y * pg.height, bubbles: true, cancelable: true }));
+      ev('pointerdown', punti[0], 1); for (const q of punti.slice(1)) ev('pointermove', q, 1);
+      window.__alza = () => ev('pointerup', punti[punti.length - 1], 0);
+    }, punti);
+    await p.waitForTimeout(attesa);
+    await p.evaluate(() => window.__alza());
+  }
+  const cerchio = (cx, cy, r) => Array.from({ length: 49 }, (_, i) => { const t = -Math.PI / 2 + i / 48 * Math.PI * 2.04; return [cx + r * Math.cos(t), cy + r * 0.75 * Math.sin(t)]; });
+  await prova('forme a mano: un cerchio tenuto premuto diventa un\'ellisse regolare, con l\'opzione spenta resta a mano', async () => {
+    await p.goto(URL0 + '#doc-' + docProva); await attendiDocumento(p);
+    if (!(await p.isVisible('.barra-strumenti'))) await p.getByRole('button', { name: 'Scrivi', exact: true }).click();
+    await p.keyboard.press('p');
+    await p.evaluate(() => document.querySelector('.visore').scrollTop = 0); await p.waitForTimeout(300);
+    await trattoTenuto(p, cerchio(0.5, 0.25, 0.1)); await p.waitForTimeout(500);
+    let s = await ultimo(p, docProva, { tipo: 'tratto', strumento: 'penna' });
+    const xs = s.punti.filter((_, i) => i % 3 === 0), ys = s.punti.filter((_, i) => i % 3 === 1);
+    vero(Math.abs(s.punti[0] - Math.max(...xs)) < 0.5 && Math.abs(s.punti[1] - (Math.max(...ys) + Math.min(...ys)) / 2) < 0.5, 'non è un\'ellisse regolare: parte da ' + s.punti.slice(0, 2));
+    await p.evaluate(() => document.querySelector('.barra-strumenti [aria-pressed="true"][aria-label="Penna"]').click());
+    await p.waitForSelector('.tavolozza'); await p.click('.tavolozza [aria-label="Forme regolari tenendo premuto"]'); await p.click('.tavolozza [aria-label="Chiudi la tavolozza"]');
+    await trattoTenuto(p, cerchio(0.5, 0.55, 0.1)); await p.waitForTimeout(500);
+    s = await ultimo(p, docProva, { tipo: 'tratto', strumento: 'penna' });
+    const ys2 = s.punti.filter((_, i) => i % 3 === 1);
+    vero(Math.abs(s.punti[1] - Math.max(...ys2)) < 1 || Math.abs(s.punti[1] - Math.min(...ys2)) < 1, 'con l\'opzione spenta il tratto doveva restare a mano');
+    await p.evaluate(() => document.querySelector('.barra-strumenti [aria-pressed="true"][aria-label="Penna"]').click());
+    await p.waitForSelector('.tavolozza'); await p.click('.tavolozza [aria-label="Forme regolari tenendo premuto"]'); await p.click('.tavolozza [aria-label="Chiudi la tavolozza"]');
+  });
+  await prova('testo in un riquadro: trascinando si fissa la larghezza e il testo va a capo verso il basso', async () => {
+    await p.keyboard.press('t');
+    await tratto(p, [[0.12, 0.72], [0.2, 0.73], [0.42, 0.75]], { tipo: 'mouse', id: 1 });
+    await p.waitForSelector('.editor-testo textarea');
+    await p.keyboard.type('Una frase abbastanza lunga da andare a capo più volte dentro il riquadro');
+    await tratto(p, [[0.8, 0.9], [0.8, 0.9]], { tipo: 'mouse', id: 1 }); await p.waitForTimeout(500);
+    const s = await ultimo(p, docProva, { tipo: 'testo' });
+    vero(s?.largh > 40 && Math.abs((s.rett[2] - s.rett[0]) - s.largh) < 0.5 && (s.rett[3] - s.rett[1]) / (1.35 * s.corpo) >= 2.5, 'testo: ' + JSON.stringify(s));
+  });
+  await prova('rotazione: maniglia in alto e due dita ruotano la selezione', async () => {
+    await p.keyboard.press('s');
+    await tratto(p, [[0.15, 0.735], [0.15, 0.735]], { tipo: 'mouse', id: 1 });
+    await p.waitForSelector('.sel-ruota');
+    const r = await p.evaluate(() => { const a = document.querySelector('.sel-ruota').getBoundingClientRect(), b = document.querySelector('.sel-box').getBoundingClientRect(); return { x: a.left + a.width / 2, y: a.top + a.height / 2, cx: b.left + b.width / 2, cy: b.top + b.height / 2 }; });
+    await p.mouse.move(r.x, r.y); await p.mouse.down(); await p.mouse.move(r.cx + 60, r.cy - 40, { steps: 5 }); await p.mouse.move(r.cx + 160, r.cy, { steps: 5 }); await p.mouse.up();
+    await p.waitForTimeout(500);
+    let s = await ultimo(p, docProva, { tipo: 'testo' });
+    vero(Math.abs(Math.abs(s.rot) - Math.PI / 2) < 0.01, 'rotazione con la maniglia: ' + s.rot);
+    await p.waitForTimeout(800);   // lontano dalla penna, il dito conta
+    await p.evaluate(() => {
+      const c = document.querySelector('.visore'), b = document.querySelector('.sel-box').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+      const ev = (n, id, px, py) => c.dispatchEvent(new PointerEvent(n, { pointerId: id, pointerType: 'touch', isPrimary: id === 31, clientX: px, clientY: py, buttons: n === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
+      ev('pointerdown', 31, x - 40, y); ev('pointerdown', 32, x + 40, y);
+      for (let k = 1; k <= 6; k++) { const a = k / 6 * Math.PI / 2; ev('pointermove', 31, x - 40 * Math.cos(a), y - 40 * Math.sin(a)); ev('pointermove', 32, x + 40 * Math.cos(a), y + 40 * Math.sin(a)); }
+      ev('pointerup', 31, x, y - 40); ev('pointerup', 32, x, y + 40);
+    });
+    await p.waitForTimeout(500);
+    const s2 = await ultimo(p, docProva, { tipo: 'testo' });
+    vero(Math.abs(Math.abs(Math.sin((s2.rot || 0) - s.rot)) - 1) < 0.02, 'rotazione con due dita: ' + s.rot + ' -> ' + s2.rot);
+    await p.keyboard.press('Escape');
+  });
+  await prova('firme: due firme salvate, esportata in PNG, una eliminata; il PDF si esporta con testo e firma ruotati', async () => {
+    await p.click('[aria-label="Inserisci un\'immagine o la firma"]'); await p.getByRole('menuitem', { name: 'Firma' }).click();
+    await p.waitForSelector('.voce-firma');
+    vero(await p.locator('.voce-firma').count() === 1, 'la firma della 2.4 non c\'è');
+    await p.getByRole('button', { name: 'Disegnane una nuova' }).click();
+    await p.waitForSelector('.blocco-firma');
+    await p.evaluate(() => { const c = document.querySelector('.blocco-firma'), r = c.getBoundingClientRect();
+      const ev = (n, x, y) => c.dispatchEvent(new PointerEvent(n, { pointerId: 4, pointerType: 'pen', pressure: 0.5, buttons: n === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y, bubbles: true }));
+      ev('pointerdown', 40, 80); for (let i = 1; i < 24; i++) ev('pointermove', 40 + i * 9, 80 + Math.sin(i) * 20); ev('pointerup', 250, 80); });
+    await p.getByRole('button', { name: 'Inserisci', exact: true }).click();
+    await p.waitForSelector('text=Firma inserita'); await p.waitForTimeout(400);
+    await p.keyboard.press('Escape');
+    await p.click('[aria-label="Inserisci un\'immagine o la firma"]'); await p.getByRole('menuitem', { name: 'Firma' }).click();
+    await p.waitForSelector('.voce-firma');
+    vero(await p.locator('.voce-firma').count() === 2, 'firme: ' + await p.locator('.voce-firma').count());
+    const [d] = await Promise.all([p.waitForEvent('download'), p.locator('.voce-firma').nth(1).getByRole('button', { name: 'Esporta in PNG' }).click()]);
+    const png = fs.readFileSync(await d.path());
+    vero(d.suggestedFilename() === 'firma-2.png' && png.slice(1, 4).toString() === 'PNG', 'PNG: ' + d.suggestedFilename());
+    await p.locator('.voce-firma').nth(0).getByRole('button', { name: 'Elimina la firma' }).click(); await p.waitForTimeout(300);
+    vero(await p.locator('.voce-firma').count() === 1, 'dopo l\'eliminazione: ' + await p.locator('.voce-firma').count());
+    await p.mouse.click(8, 400); await p.waitForTimeout(300);   // tocco sul velo: la finestra si chiude
+    const [e] = await Promise.all([p.waitForEvent('download'), (async () => { await p.click('.testa-doc [aria-label="Altre azioni"]'); await p.getByRole('menuitem', { name: 'Salva una copia' }).click(); })()]);
+    const b = fs.readFileSync(await e.path());
+    const tipi = await p.evaluate(async b64 => {
+      const pdfjs = await import('./lib/pdfjs/pdf.min.mjs');
+      const doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(b64), c => c.charCodeAt(0)), isEvalSupported: false }).promise;
+      return (await (await doc.getPage(1)).getAnnotations()).map(a => a.subtype);
+    }, b.toString('base64'));
+    vero(tipi.filter(x => x === 'Stamp').length >= 3, 'tipi: ' + JSON.stringify(tipi));
+  });
+  await prova('tasto della S Pen come Indietro: in Scrittura accende e spegne la gomma', async () => {
+    await p.keyboard.press('p');
+    await tratto(p, zigzag(0.2, 0.92));
+    await p.evaluate(() => history.back()); await p.waitForTimeout(600);
+    vero(await p.isVisible('.barra-strumenti .gomma-tasto'), 'la gomma non si è accesa');
+    await tratto(p, zigzag(0.3, 0.92));
+    await p.evaluate(() => history.back()); await p.waitForTimeout(600);
+    vero(!(await p.isVisible('.barra-strumenti .gomma-tasto')) && /^#doc-/.test(await p.evaluate(() => location.hash)), 'la gomma non si è spenta');
+  });
+  await prova('libreria: cartelle chiuse con la freccia, cartella trascinata in un\'altra, niente velo trascinando un documento', async () => {
+    await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
+    for (const nome of ['Alfa', 'Beta']) {
+      await p.click('.tondo.piu'); await p.getByRole('menuitem', { name: 'Nuova cartella' }).click();
+      await p.waitForSelector('.foglio input.campo'); await p.fill('.foglio input.campo', nome); await p.getByRole('button', { name: 'Crea', exact: true }).click(); await p.waitForTimeout(300);
+    }
+    const voce = n => '.pannello .voce:has(.etichetta:text-is("' + n + '"))';
+    await p.evaluate(([a, b]) => {   // trascinamento con il mouse: Beta dentro Alfa
+      const da = [...document.querySelectorAll('.pannello .voce')].find(x => x.textContent.includes(a)), su = [...document.querySelectorAll('.pannello .voce')].find(x => x.textContent.includes(b));
+      const dt = new DataTransfer();
+      da.dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true }));
+      su.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true })); su.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      su.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, ['Beta', 'Alfa']);
+    await p.waitForTimeout(500);
+    const cart = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('plico'); r.onsuccess = () => { const t = r.result.transaction('cartelle').objectStore('cartelle').getAll(); t.onsuccess = () => { ok(t.result); r.result.close(); }; }; }));
+    const alfa = cart.find(c => c.nome === 'Alfa'), beta = cart.find(c => c.nome === 'Beta');
+    vero(beta.genitore === alfa.id, 'Beta non è dentro Alfa: ' + JSON.stringify(beta));
+    vero(await p.isVisible(voce('Beta')), 'Beta non si vede sotto Alfa');
+    await p.click(voce('Alfa') + ' .freccia'); await p.waitForTimeout(300);
+    vero(!(await p.isVisible(voce('Beta'))) && /#libreria/.test(await p.evaluate(() => location.hash)), 'Alfa non si è chiusa');
+    await p.click(voce('Alfa') + ' .freccia'); await p.waitForTimeout(300);
+    vero(await p.isVisible(voce('Beta')), 'Alfa non si è riaperta');
+    const velo = await p.evaluate(() => {   // documento trascinato: il browser aggiunge "Files" per la miniatura, ma non è un file da importare
+      const dt = new DataTransfer(); dt.setData('application/x-plico', '["d:x"]'); dt.items.add(new File(['x'], 'mini.png', { type: 'image/png' }));
+      document.querySelector('.scheda').dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      const c = !!document.querySelector('.trascina'); document.dispatchEvent(new DragEvent('dragleave', { dataTransfer: dt, bubbles: true })); return c;
+    });
+    vero(!velo, 'compare il velo "Lascia qui i documenti"');
+  });
   await prova('nessun errore e nessuna violazione della regola di sicurezza', async () => { vero(!p.errori.length, p.errori.join(' / ')); });
 
   if (schermate) {

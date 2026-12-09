@@ -62,7 +62,8 @@ function trascinamento() {
   let velo = null, conta = 0;
   const togli = () => { velo?.remove(); velo = null; conta = 0; };
   addEventListener('dragenter', e => {
-    if (D.aperto || !e.dataTransfer?.types?.includes('Files')) return;
+    // 2.5: un documento o una cartella trascinati dentro plico (application/x-plico) non sono file da importare: niente velo
+    if (D.aperto || !e.dataTransfer?.types?.includes('Files') || e.dataTransfer.types.includes('application/x-plico')) return;
     e.preventDefault(); conta++;
     if (!velo) { velo = el('div.trascina', { testo: 'Lascia qui i documenti' }); document.body.append(velo); }
   });

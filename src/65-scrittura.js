@@ -4,7 +4,7 @@ import { el, limita, stretta, rimanda, id as nuovoId, scarica, nomePulito, ascol
 import { icona, bottoneIcona, avviso, striscia, interruttore, livelliAperti, menu } from './25-interfaccia.js';
 import { insieme } from './30-archivio.js';
 import { getStroke } from './35-freehand.js';
-import { poligonoDi, toccaTratto, linea, arrotonda, pulito, forma } from './36-segni.js';
+import { poligonoDi, toccaTratto, linea, arrotonda, pulito, forma, riconosci } from './36-segni.js';
 import { disegnaSegni, fileDi } from './40-pdf.js';
 import { L, salvaScheda, impostaL } from './50-libreria.js';
 import { D, impostaStato, mostraSalvataggio, vistaPagina, toccoDoppio } from './60-documento.js';
@@ -18,18 +18,18 @@ export const NOMI = { penna: 'Penna', evidenziatore: 'Evidenziatore', gomma: 'Go
 const TASTI = { penna: 'P', evidenziatore: 'E', gomma: 'G', forma: 'F', testo: 'T', seleziona: 'S' };
 const ICONE = { penna: 'penna', evidenziatore: 'evidenziatore', gomma: 'gomma', forma: 'forme', testo: 'testo', seleziona: 'seleziona' };
 const SPIEGA = {
-  penna: 'Il tratto segue la pressione della penna.',
-  evidenziatore: 'Il colore resta sotto il testo. Se parti da una parola, segue il testo.',
+  penna: 'Il tratto segue la pressione della penna. Chiudi un cerchio o un rettangolo e tieni premuto: diventa regolare.',
+  evidenziatore: 'Il colore resta sotto il testo. Se parti da una parola, segue il testo. Cerchi e rettangoli tenuti premuti diventano regolari.',
   gomma: 'Cancella il segno intero che tocca. Con la S Pen basta tenere premuto il tasto laterale.',
   forma: 'Trascina per tracciare la forma.',
-  testo: 'Tocca la pagina e scrivi. Tocca un testo per correggerlo; trascina la maniglia per spostarlo.',
-  seleziona: 'Tocca un segno o trascina un riquadro intorno ai segni. Poi spostali, ridimensionali dagli angoli, cambia colore, copiali o eliminali.'
+  testo: 'Tocca la pagina e scrivi su una riga, oppure trascina un riquadro: il testo va a capo dentro i suoi lati. Tocca un testo per correggerlo; trascina la maniglia per spostarlo.',
+  seleziona: 'Tocca un segno o trascina un riquadro intorno ai segni. Poi spostali, ridimensionali dagli angoli, ruotali dalla maniglia in alto o con due dita, cambia colore, copiali o eliminali.'
 };
 export const nomeColore = h => [...COLORI_PENNA, ...COLORI_EVID].find(c => c[0] === h)?.[1] || h;
 export const EXTRA = {};   // strumenti registrati da 66-strumenti.js: testo, seleziona, evidenziaTesto, inserisci
 
 export const S = { volo: null, attivo: false, tele: new Map(), viva: null, cv: null, zona: null, barra: null, opzioni: null, tratto: null, puntatori: new Map(),
-  ultimaPenna: -1e9, pennaGiu: false, fatti: [], rifatti: [], daSalvare: new Map(), gesto: null, mano: null, inerzia: 0, errore: null, tastoSospeso: false, gommaAlternata: false };
+  ultimaPenna: -1e9, pennaGiu: false, fatti: [], rifatti: [], daSalvare: new Map(), gesto: null, mano: null, inerzia: 0, errore: null, tastoSospeso: false, tastoMenu: false, gommaAlternata: false };
 
 // ---------- impostazioni degli strumenti ----------
 export const strumento = () => L.imp.strumento || 'penna';
@@ -157,12 +157,28 @@ const scriveIlDito = () => !L.imp.haPenna || !!L.imp.dito;
 // gomma (2.3): la gomma in fondo alla penna (tasto 5, bit 32) e il tasto laterale (tasto 2, bit 2), anche premuto mentre la penna
 // è sospesa sopra lo schermo. Nelle impostazioni: tieni premuto (predefinito), premi una volta per alternare, oppure nessuna azione.
 const tastoPenna = () => L.imp.tastoPenna || 'gomma';
-const lateralePremuto = e => e.pointerType === 'pen' && ((e.buttons & 2) === 2 || e.button === 2);
+// 2.5: anche il secondo tasto (bit 4, tasto 1) e il menu contestuale della penna con il tasto destro
+const lateralePremuto = e => e.pointerType === 'pen' && ((e.buttons & 6) > 0 || e.button === 2 || e.button === 1);
 function gommaPremuta(e) {
   if ((e.buttons & 32) === 32 || e.button === 5) return true;
   if (e.pointerType !== 'pen') return false;
   if (tastoPenna() === 'alterna') return S.gommaAlternata;
-  return tastoPenna() === 'gomma' && (lateralePremuto(e) || S.tastoSospeso);
+  return tastoPenna() === 'gomma' && (lateralePremuto(e) || S.tastoSospeso || S.tastoMenu || S.gommaAlternata);
+}
+// 2.5: sul Galaxy Tab S6 il tasto della S Pen può arrivare solo come "Indietro" (azioni a distanza della S Pen):
+// 60-documento.js lo intercetta se la penna era appena vicina allo schermo e qui diventa un interruttore della gomma.
+function alternaGomma() {
+  if (!S.attivo || tastoPenna() === 'nessuno') return;
+  S.gommaAlternata = !S.gommaAlternata; S.tastoSospeso = false;
+  disegnaBarra(); avviso(S.gommaAlternata ? 'Gomma: tocca i segni da cancellare' : 'Di nuovo ' + NOMI[strumento()].toLowerCase());
+}
+ascolta('penna:indietro', alternaGomma);
+function menuPenna(e) {   // menu contestuale con il tasto della penna premuto: da qui il tratto cancella
+  if (!S.attivo || e.pointerType !== 'pen' || !(e.button === 2 || (e.buttons & 2)) || tastoPenna() === 'nessuno') return;
+  if (tastoPenna() === 'alterna') { alternaGomma(); return; }
+  S.tastoMenu = true;
+  const t = S.tratto;
+  if (t && !t.gomma && !t.esterno && t.tipo === 'pen') { chiudiTratto(true); iniziaTratto({ pointerId: t.id, pointerType: 'pen', clientX: e.clientX, clientY: e.clientY, buttons: 0 }); }
 }
 function sospesa(e) {   // penna vicina allo schermo senza toccarlo: legge il tasto laterale
   if (e.pointerType !== 'pen' || (e.buttons & 1)) return;
@@ -220,20 +236,26 @@ function aggiungiPunto(t, e, primo = false) {
   if (!primo && dist < 0.8) return;
   const [px, py] = inPdf(t, x, y);
   if (t.dritto) { t.punti = Array.from(linea([t.punti[0], t.punti[1]], [px, py], t.pDritta)); t.ultimo = [x, y]; return; }   // raddrizzato: la retta segue la punta
+  if (t.fissa) { t.ultimo = [x, y]; return; }   // 2.5: forma già regolare, resta com'è finché non alzi la penna
   t.punti.push(Math.round(px * 100) / 100, Math.round(py * 100) / 100, pressione(t, e, primo, dist));
   t.ultimo = [x, y];
-  if (t.strumento === 'penna' && L.imp.raddrizza !== false) {   // punto 73
+  if ((t.strumento === 'penna' && (L.imp.raddrizza !== false || L.imp.formeAMano !== false)) || (t.strumento === 'evidenziatore' && L.imp.formeAMano !== false)) {   // punto 73
     if (!t.fermo || Math.hypot(x - t.fermo[0], y - t.fermo[1]) >= 3) {
       t.fermo = [x, y]; clearTimeout(t.timer);
       t.timer = setTimeout(() => raddrizza(t), 600);
     }
   }
 }
+// tenendo fermo il tratto: un cerchio o un rettangolo a mano diventa regolare (2.5, penna ed evidenziatore), altrimenti
+// con la penna il tratto diventa una retta che segue la punta
 function raddrizza(t) {
-  if (S.tratto !== t || t.punti.length / 3 < 7) return;
+  if (S.tratto !== t || t.punti.length / 3 < 7 || t.fissa) return;
   const n = t.punti.length / 3, ps = []; for (let i = 0; i < n; i++) ps.push(t.punti[3 * i + 2]);
   ps.sort((a, b) => a - b);
   t.pDritta = ps[Math.floor(n / 2)];
+  const f = L.imp.formeAMano !== false && riconosci(t.punti);
+  if (f) { t.punti = Array.from(forma(f.tipo, f.a, f.b, 4 / pxPerPunto(t), t.pDritta)); t.fissa = true; navigator.vibrate?.(10); disegnaViva(); return; }
+  if (t.strumento !== 'penna' || L.imp.raddrizza === false) return;
   const fine = [t.punti[3 * (n - 1)], t.punti[3 * (n - 1) + 1]];
   t.punti = Array.from(linea([t.punti[0], t.punti[1]], fine, t.pDritta));
   t.dritto = true; disegnaViva();
@@ -275,7 +297,7 @@ function chiudiTratto(annullato = false) {
   if (t.strumento === 'forma') {
     if (!t.fine || Math.hypot(t.fine[0] - t.inizio[0], t.fine[1] - t.inizio[1]) * pxPerPunto(t) < 6) return;   // tocco senza trascinare: nessuna forma
   }
-  if (t.strumento === 'evidenziatore' && L.imp.lineaDritta !== false && punti.length >= 6) {   // punto 74
+  if (t.strumento === 'evidenziatore' && !t.fissa && L.imp.lineaDritta !== false && punti.length >= 6) {   // punto 74
     const k = pxPerPunto(t); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, sy = 0; const n = punti.length / 3;
     for (let i = 0; i < n; i++) { const x = punti[3 * i], y = punti[3 * i + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sy += y; }
     if ((y1 - y0) * k < 18 && (x1 - x0) * k > 30) punti = Array.from(linea([x0, sy / n], [x1, sy / n], 0.5));
@@ -300,7 +322,10 @@ function giu(e) {
       if (S.tratto && S.tratto.tipo === 'touch') chiudiTratto(true);
       if (S.tratto?.esterno) chiudiTratto(true);
       EXTRA[strumento()]?.annullaGesto?.();
-      S.mano = null; iniziaGesto(); return;
+      S.mano = null;
+      const [a, b] = [...S.puntatori.values()];
+      if (EXTRA[strumento()]?.dueDita?.(a, b)) { S.gesto = { sel: EXTRA[strumento()] }; return; }   // 2.5: due dita sulla selezione la ruotano e la ridimensionano
+      iniziaGesto(); return;
     }
     if (!scriveIlDito()) { iniziaMano(e); return; }
   }
@@ -328,7 +353,7 @@ function muovi(e) {
   if (!t.gomma) disegnaViva();
 }
 function su(e) {
-  if (e.pointerType === 'pen') { S.ultimaPenna = performance.now(); S.pennaGiu = false; }
+  if (e.pointerType === 'pen') { S.ultimaPenna = performance.now(); S.pennaGiu = false; S.tastoMenu = false; }
   if (S.puntatori.delete(e.pointerId)) { if (S.puntatori.size < 2 && S.gesto) fineGesto(); }
   if (S.mano && S.mano.id === e.pointerId) { lasciaMano(e); return; }
   const ex = EXTRA[strumento()];
@@ -364,6 +389,7 @@ function iniziaGesto() {
 }
 function muoviGesto() {
   const g = S.gesto, [a, b] = [...S.puntatori.values()]; if (!g || !b) return;
+  if (g.sel) { g.sel.muoviDueDita(a, b); return; }
   const c = [(a.x + b.x) / 2, (a.y + b.y) / 2], pan = [c[0] - g.c[0], c[1] - g.c[1]]; g.c = c;
   g.mosso = Math.max(g.mosso, Math.hypot(c[0] - g.c0[0], c[1] - g.c0[1]));
   const rapporto = Math.hypot(a.x - b.x, a.y - b.y) / g.d0, obiettivo = limita(g.s0 * rapporto, 0.5, 5);
@@ -373,6 +399,7 @@ function muoviGesto() {
 }
 function fineGesto() {   // tocco con due dita: annulla (2.2)
   const g = S.gesto; S.gesto = null;
+  if (g?.sel) { g.sel.fineDueDita(); return; }
   if (g && !g.zoom && g.mosso < 12 && performance.now() - g.t0 < 300 && S.fatti.length) { annulla(); avviso('Annullato'); }
 }
 function sopra(e) { if (e.pointerType === 'pen') { S.ultimaPenna = performance.now(); if (e.type === 'pointerleave') S.tastoSospeso = false; else sospesa(e); } }
@@ -529,6 +556,7 @@ export function apriOpzioni() {
       oninput: e => { valore.textContent = numero(+e.target.value) + ' pt'; const c = o.querySelector('.campione'); c?.replaceWith(campioneTratto(attuale, +e.target.value, ev)); },
       onchange: e => scegliSpessore(+e.target.value) }), valore));
     if (st === 'penna') o.append(el('div.riga-opz', null, el('span', { testo: 'Raddrizza tenendo premuto' }), interruttore(L.imp.raddrizza !== false, 'Raddrizza tenendo premuto', v => impostaL('raddrizza', v))));
+    if (st === 'penna' || st === 'evidenziatore') o.append(el('div.riga-opz', null, el('span', { testo: 'Forme regolari tenendo premuto' }), interruttore(L.imp.formeAMano !== false, 'Forme regolari tenendo premuto', v => impostaL('formeAMano', v))));
     if (st === 'evidenziatore') o.append(
       el('div.riga-opz', null, el('span', { testo: 'Agganciato al testo' }), interruttore(L.imp.agganciaTesto !== false, 'Agganciato al testo', v => impostaL('agganciaTesto', v))),
       el('div.riga-opz', null, el('span', { testo: 'Linea dritta automatica' }), interruttore(L.imp.lineaDritta !== false, 'Linea dritta automatica', v => impostaL('lineaDritta', v))));
@@ -660,7 +688,7 @@ D.strumenti = {
     c.addEventListener('pointerdown', giu); c.addEventListener('pointermove', muovi);
     c.addEventListener('pointerup', su); c.addEventListener('pointercancel', su);
     c.addEventListener('pointerover', sopra); c.addEventListener('pointerleave', sopra);
-    c.addEventListener('contextmenu', e => { if (S.attivo) e.preventDefault(); });
+    c.addEventListener('contextmenu', e => { if (S.attivo) { e.preventDefault(); menuPenna(e); } });
     c.addEventListener('scroll', aggiornaTeleDopo, { passive: true });
   },
   attiva() { S.attivo = true; S.barra.hidden = false; disegnaBarra(); },

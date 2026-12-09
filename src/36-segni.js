@@ -58,7 +58,7 @@ export function rettDi(s) {   // rettangolo [x0, y0, x1, y1] in punti PDF, con m
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   if (s.punti) for (let i = 0; i < s.punti.length; i += 3) { const x = s.punti[i], y = s.punti[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   else if (s.riquadri) for (const [a, b, c, d] of s.riquadri) { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); }
-  else if (s.rett) [x0, y0, x1, y1] = s.rett;
+  else if (s.rett) for (const [x, y] of angoliDi(s)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const m = (s.spessore || 0) / 2;
   return (s._rett = [x0 - m, y0 - m, x1 + m, y1 + m]);
 }
@@ -79,6 +79,11 @@ export function tocca(s, x, y, raggio) {
     return false;
   }
   if (s.riquadri) return s.riquadri.some(([a, b, c, d]) => x >= a - raggio && x <= c + raggio && y >= b - raggio && y <= d + raggio);
+  if (s.rot && s.rett) {   // 2.5: immagine o testo ruotati: il punto si riporta nel riquadro diritto
+    const [a, b, c, d] = s.rett, cx = (a + c) / 2, cy = (b + d) / 2, co = Math.cos(-s.rot), si = Math.sin(-s.rot);
+    const lx = cx + (x - cx) * co - (y - cy) * si, ly = cy + (x - cx) * si + (y - cy) * co;
+    return lx >= a - raggio && lx <= c + raggio && ly >= b - raggio && ly <= d + raggio;
+  }
   return true;
 }
 // true se il segmento da (ax, ay) a (bx, by) passa entro "raggio" dal segno (gomma veloce)
@@ -98,14 +103,14 @@ export function pulito(s) { const o = {}; for (const k in s) if (k[0] !== '_') o
 
 // ---- aggiunte della 2.2: forme, spostare e ridimensionare (strumento Seleziona) ----
 // punti di una forma tracciata trascinando da "a" a "b" (punti PDF), pressione costante
-export function forma(tipo, a, b, passo = 2) {
+export function forma(tipo, a, b, passo = 2, pr = 0.5) {
   const [x0, y0] = a, [x1, y1] = b, out = [];
-  const tratto = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / passo)); for (let i = out.length ? 1 : 0; i <= n; i++) out.push(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, 0.5); };
+  const tratto = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / passo)); for (let i = out.length ? 1 : 0; i <= n; i++) out.push(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, pr); };
   if (tipo === 'rettangolo') { tratto([x0, y0], [x1, y0]); tratto([x1, y0], [x1, y1]); tratto([x1, y1], [x0, y1]); tratto([x0, y1], [x0, y0]); }
   else if (tipo === 'ellisse') {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2;
     const n = Math.max(24, Math.ceil(Math.PI * (rx + ry) / passo));
-    for (let i = 0; i <= n; i++) { const t = i / n * Math.PI * 2; out.push(cx + rx * Math.cos(t), cy + ry * Math.sin(t), 0.5); }
+    for (let i = 0; i <= n; i++) { const t = i / n * Math.PI * 2; out.push(cx + rx * Math.cos(t), cy + ry * Math.sin(t), pr); }
   } else if (tipo === 'freccia') {
     tratto([x0, y0], [x1, y1]);
     const ang = Math.atan2(y1 - y0, x1 - x0), l = Math.min(14, Math.max(6, Math.hypot(x1 - x0, y1 - y0) * 0.3));
@@ -114,16 +119,29 @@ export function forma(tipo, a, b, passo = 2) {
   } else tratto([x0, y0], [x1, y1]);
   return arrotonda(new Float32Array(out));
 }
-// copia del segno spostata di (dx, dy) e ridimensionata di k attorno ad (ax, ay); spessore e corpo seguono la scala
-export function trasforma(s, { dx = 0, dy = 0, k = 1, ax = 0, ay = 0 } = {}) {
-  const X = x => Math.round((ax + (x - ax) * k + dx) * 100) / 100, Y = y => Math.round((ay + (y - ay) * k + dy) * 100) / 100;
+// copia del segno spostata di (dx, dy), ridimensionata di k e ruotata di r (radianti, antiorario) attorno ad (ax, ay);
+// spessore, corpo e larghezza del testo seguono la scala. Immagini e testi ruotano attorno al proprio centro (campo rot).
+export function trasforma(s, { dx = 0, dy = 0, k = 1, r = 0, ax = 0, ay = 0 } = {}) {
+  const co = Math.cos(r) * k, si = Math.sin(r) * k, q = v => Math.round(v * 100) / 100;
+  const P = (x, y) => [ax + (x - ax) * co - (y - ay) * si + dx, ay + (x - ax) * si + (y - ay) * co + dy];
   const o = pulito(s);
-  if (s.punti) { const p = new Float32Array(s.punti.length); for (let i = 0; i < p.length; i += 3) { p[i] = X(s.punti[i]); p[i + 1] = Y(s.punti[i + 1]); p[i + 2] = s.punti[i + 2]; } o.punti = p; }
-  if (s.spessore) o.spessore = Math.round(s.spessore * k * 100) / 100;
-  if (s.rett) { const [a, b, c, d] = s.rett; o.rett = [X(a), Y(b), X(c), Y(d)]; }
+  if (s.punti) { const p = new Float32Array(s.punti.length); for (let i = 0; i < p.length; i += 3) { const [x, y] = P(s.punti[i], s.punti[i + 1]); p[i] = q(x); p[i + 1] = q(y); p[i + 2] = s.punti[i + 2]; } o.punti = p; }
+  if (s.spessore) o.spessore = q(s.spessore * k);
+  if (s.rett) {
+    const [a, b, c, d] = s.rett, [cx, cy] = P((a + c) / 2, (b + d) / 2), w = (c - a) * k / 2, h = (d - b) * k / 2;
+    o.rett = [q(cx - w), q(cy - h), q(cx + w), q(cy + h)];
+    const rot = ((s.rot || 0) + r) % (2 * Math.PI);
+    if (Math.abs(rot) > 0.001) o.rot = Math.round(rot * 10000) / 10000; else delete o.rot;
+  }
   if (s.corpo) o.corpo = Math.round(s.corpo * k * 10) / 10;
-  if (s.riquadri) o.riquadri = s.riquadri.map(([a, b, c, d]) => [X(a), Y(b), X(c), Y(d)]);
+  if (s.largh) o.largh = q(s.largh * k);
+  if (s.riquadri) o.riquadri = s.riquadri.map(([a, b, c, d]) => { const [x0, y0] = P(a, b), [x1, y1] = P(c, d); return [q(Math.min(x0, x1)), q(Math.min(y0, y1)), q(Math.max(x0, x1)), q(Math.max(y0, y1))]; });
   return o;
+}
+// i quattro angoli del riquadro di un'immagine o di un testo, ruotato di s.rot attorno al centro
+export function angoliDi(s) {
+  const [a, b, c, d] = s.rett, cx = (a + c) / 2, cy = (b + d) / 2, co = Math.cos(s.rot || 0), si = Math.sin(s.rot || 0);
+  return [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => [cx + (x - cx) * co - (y - cy) * si, cy + (x - cx) * si + (y - cy) * co]);
 }
 export function rettDiTutti(lista) {   // rettangolo che contiene più segni
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -131,3 +149,31 @@ export function rettDiTutti(lista) {   // rettangolo che contiene più segni
   return [x0, y0, x1, y1];
 }
 export function intersecano(a, b) { return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1]; }
+
+// ---- aggiunte della 2.5: forme a mano riconosciute ----
+// punti [x, y, p, ...] di un tratto a mano -> { tipo: 'ellisse' | 'rettangolo', a, b } con gli angoli del riquadro, oppure null.
+// Il tratto deve essere chiuso (fine vicina all'inizio) e stare vicino al contorno della forma scelta.
+export function riconosci(punti, tolleranza = 0.09) {
+  const n = punti.length / 3; if (n < 8) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, lung = 0;
+  for (let i = 0; i < n; i++) {
+    const x = punti[3 * i], y = punti[3 * i + 1];
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    if (i) lung += Math.hypot(x - punti[3 * i - 3], y - punti[3 * i - 2]);
+  }
+  const w = x1 - x0, h = y1 - y0, med = (w + h) / 2;
+  if (Math.min(w, h) < 4 || Math.min(w, h) < 0.15 * Math.max(w, h)) return null;
+  if (Math.hypot(punti[0] - punti[3 * n - 3], punti[1] - punti[3 * n - 2]) > 0.25 * Math.max(w, h)) return null;   // non chiuso
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = w / 2, ry = h / 2;
+  let errE = 0, errR = 0;
+  for (let i = 0; i < n; i++) {
+    const x = punti[3 * i], y = punti[3 * i + 1], dx = x - cx, dy = y - cy, d = Math.hypot(dx / rx, dy / ry) || 1;
+    errE += Math.abs(1 - 1 / d) * Math.hypot(dx, dy);
+    errR += Math.min(Math.abs(x - x0), Math.abs(x - x1), Math.abs(y - y0), Math.abs(y - y1));
+  }
+  errE /= n * med; errR /= n * med;
+  const perimetroE = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry))), perimetroR = 2 * (w + h);
+  const tipo = errE <= errR ? 'ellisse' : 'rettangolo', err = Math.min(errE, errR), per = tipo === 'ellisse' ? perimetroE : perimetroR;
+  if (err > tolleranza || lung < 0.8 * per || lung > 1.6 * per) return null;
+  return { tipo, a: [x0, y0], b: [x1, y1] };
+}

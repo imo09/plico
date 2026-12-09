@@ -29,6 +29,8 @@ const ICONE = {
   indietro: 'M15 5l-7 7 7 7',
   avanti: 'M9 5l7 7-7 7',
   giu: 'M7 10l5 5 5-5',
+  ruota: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3 M19.5 4v4h-4',
+  scarica: 'M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14',
   su: 'M7 14l5-5 5 5',
   piu: 'M12 5v14 M5 12h14',
   chiudi: 'M6 6l12 12 M18 6L6 18',
