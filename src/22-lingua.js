@@ -1,0 +1,316 @@
+// Lingua (2.4): l'app è scritta in italiano; in inglese i testi si traducono mentre entrano nella pagina.
+// Un osservatore guarda i nodi di testo e gli attributi aria-label, title e placeholder: se il testo è nel dizionario, o
+// corrisponde a uno dei modelli con parti variabili, lo sostituisce. Le pagine del PDF e i testi scritti a mano non si toccano.
+// t(testo) serve dove il testo non passa dalla pagina (tele, PDF creati, nomi dei file).
+import { INGLESE } from './20-base.js';
+
+const DIZ = {
+  // comuni
+  'Finestra': 'Window', 'Elimina': 'Delete', 'Annulla': 'Cancel', 'Fatto': 'Done', 'Apri': 'Open', 'Chiudi': 'Close', 'Salva': 'Save',
+  'Crea': 'Create', 'Aggiungi': 'Add', 'Applica': 'Apply', 'Avanti': 'Next', 'Cambia': 'Change', 'Modifica': 'Edit', 'Scegli': 'Choose',
+  'Riprova': 'Try again', 'Rinomina': 'Rename', 'Duplica': 'Duplicate', 'Sposta': 'Move', 'Copia': 'Copy', 'Copiato': 'Copied',
+  'Condividi': 'Share', 'Dettagli': 'Details', 'Ripristina': 'Restore', 'Elimina per sempre': 'Delete forever', 'Sì': 'Yes', 'No': 'No',
+  'Vai': 'Go', 'Cerca': 'Search', 'Inserisci': 'Insert', 'Cancella': 'Clear', 'Unisci': 'Merge', 'Sostituisci': 'Replace',
+  'Importa': 'Import', 'Esporta': 'Export', 'Svuota': 'Empty', 'Attiva': 'Turn on', 'Collega': 'Connect', 'Scollega': 'Disconnect',
+  'Aggiorna': 'Update', 'Ho capito': 'Got it', 'Scrivi qualcosa.': 'Type something.', 'Annullato': 'Undone', 'Altro': 'More',
+  'Informazioni': 'Information', 'Che cosa vuol dire': 'What it means', 'Nessuno': 'None', 'Niente': 'Nothing', 'Tutte': 'All',
+  'Documento': 'Document', 'Documenti': 'Documents', 'Cartella': 'Folder', 'Cartelle': 'Folders', 'Pagine': 'Pages', 'Pagina': 'Page',
+  'Nome': 'Name', 'Colore': 'Color', 'Icona': 'Icon', 'Titolo': 'Title', 'Tipo': 'Type', 'Stato': 'Status', 'Versione': 'Version',
+  'Errore': 'Error', 'Peso': 'Size', 'Creato': 'Created', 'Modificato': 'Modified', 'Segni': 'Marks', 'Protetto da password': 'Password protected',
+  '1 documento': '1 document', '1 pagina': '1 page', '1 selezionato': '1 selected', 'Selezione': 'Selection', 'Seleziona': 'Select',
+  'Archivio bloccato da un\'altra scheda di plico': 'Storage locked by another plico tab',
+  // libreria
+  'Libreria': 'Library', 'Impostazioni': 'Settings', 'Sezioni': 'Sections', 'Preferiti': 'Favorites', 'Preferito': 'Favorite', 'Cestino': 'Trash',
+  'Recenti': 'Recent', 'Per nome': 'By name', 'Ordina': 'Sort', 'Risultati': 'Results', 'Riprendi': 'Resume', 'Tutti i documenti': 'All documents',
+  'Cerca un documento': 'Search for a document', 'Mostra come elenco': 'Show as list', 'Mostra come griglia': 'Show as grid',
+  'L\'ultima copia di sicurezza ha più di 30 giorni.': 'Your last backup is more than 30 days old.', 'Nessuna copia di sicurezza finora.': 'No backup so far.',
+  'Qui arriveranno i tuoi PDF': 'Your PDFs will show up here', 'Importa un documento': 'Import a document', 'Crea un documento vuoto': 'Create a blank document',
+  'Apri il documento di prova': 'Open the sample document', 'Tocca la stella nel menu di un documento.': 'Tap the star in a document\'s menu.',
+  'Sottocartelle': 'Subfolders', 'Questa cartella è vuota.': 'This folder is empty.', 'Sposta qui un documento o importane uno.': 'Move a document here or import one.',
+  'I documenti restano qui 30 giorni, poi vengono eliminati.': 'Documents stay here for 30 days, then they are deleted.', 'Il cestino è vuoto.': 'The trash is empty.',
+  'Nuovo documento vuoto': 'New blank document', 'Nuova cartella': 'New folder', 'Nuova cartella qui': 'New folder here', 'Nuovo': 'New',
+  'Scegli nome, colore e icona': 'Choose name, color and icon', 'Modifica la cartella': 'Edit folder', 'Nome, colore e icona': 'Name, color and icon',
+  'Nome della cartella': 'Folder name', 'Spostato nel cestino': 'Moved to trash', 'Sposta nel cestino': 'Move to trash', 'Sposta in una cartella': 'Move to a folder',
+  'Tolto dalla cartella': 'Removed from folder', 'Aggiunto ai preferiti': 'Added to favorites', 'Tolto dai preferiti': 'Removed from favorites',
+  'Tolti dai preferiti': 'Removed from favorites', 'Aggiunti ai preferiti': 'Added to favorites', 'Togli dai preferiti': 'Remove from favorites',
+  'Aggiungi ai preferiti': 'Add to favorites', 'Salva una copia': 'Save a copy', 'Spostato': 'Moved', 'Escape': 'Escape',
+  'Uno dei documenti non è ancora su questo dispositivo.': 'One of the documents is not on this device yet.',
+  'Una cartella non può andare dentro se stessa.': 'A folder can\'t go inside itself.', 'plico non riesce a preparare tutti i PDF.': 'plico can\'t prepare all the PDFs.',
+  'Chiudi la selezione (Esc)': 'Close selection (Esc)', 'Questo PDF è protetto': 'This PDF is protected', 'Password': 'Password',
+  'plico non riesce a preparare il PDF con i segni': 'plico can\'t prepare the PDF with your marks',
+  'Può succedere con un PDF molto grande su un dispositivo con poca memoria. I segni restano salvati.': 'It can happen with a very large PDF on a device with little memory. Your marks stay saved.',
+  'Salva l\'originale': 'Save the original', 'Preparo il PDF': 'Preparing the PDF', 'Il documento di prova non è disponibile in questo momento.': 'The sample document is not available right now.',
+  'Servono almeno due documenti': 'At least two documents are needed', 'Per unire servono almeno due documenti.': 'You need at least two documents to merge.',
+  'Nome del documento unito': 'Name of the merged document', 'Nome del documento': 'Document name', 'Documenti uniti': 'Merged documents',
+  'Pagine da tenere, per esempio 1-3, 5': 'Pages to keep, for example 1-3, 5', 'Sposta su': 'Move up', 'Sposta giù': 'Move down', 'Togli dall\'elenco': 'Remove from list',
+  'Un solo documento': 'One document', 'Documenti separati': 'Separate documents',
+  'Ordina i documenti come devono comparire. Nel campo Pagine puoi tenerne solo alcune, per esempio 1-3, 5. Dopo, da Pagine, sposti o elimini le singole pagine.': 'Put the documents in the order they should appear. In the Pages field you can keep only some pages, for example 1-3, 5. Later, from Pages, you can move or delete single pages.',
+  'Ogni file diventa un documento. Scegli "Un solo documento" per unirli in quest\'ordine.': 'Each file becomes a document. Choose "One document" to merge them in this order.',
+  'plico non riesce a unire questi documenti.': 'plico can\'t merge these documents.',
+  'plico non apre file Word, Excel e PowerPoint: esportali in PDF dall\'app che li ha creati, poi condividili con plico.': 'plico doesn\'t open Word, Excel or PowerPoint files: export them to PDF from the app that created them, then share them with plico.',
+  'I fumetti CBR e CB7 sono archivi che plico non sa aprire: convertili in CBZ, poi importali.': 'CBR and CB7 comics are archives plico can\'t open: convert them to CBZ, then import them.',
+  'Questo file non si apre: plico legge PDF, EPUB, FB2, fumetti CBZ, immagini, testo, Markdown e HTML. Non è stato importato.': 'This file won\'t open: plico reads PDF, EPUB, FB2, CBZ comics, images, text, Markdown and HTML. It was not imported.',
+  'Questo PDF pesa più di 200 MB: plico non riesce a gestirlo bene su tutti i dispositivi. Non è stato importato.': 'This PDF is larger than 200 MB: plico can\'t handle it well on every device. It was not imported.',
+  'Fumetto': 'Comic', 'Immagine': 'Image', 'Testo': 'Text', 'File': 'File', 'Files': 'Files', 'Importa file': 'Import files',
+  'Lascia qui i documenti': 'Drop documents here', 'Nuova versione pronta': 'New version ready',
+  'I file condivisi non sono arrivati. Riprova da Condividi.': 'The shared files didn\'t arrive. Try again from Share.',
+  'plico non riesce ad aprire il suo archivio su questo dispositivo. Può succedere in una finestra anonima o se lo spazio è finito.': 'plico can\'t open its storage on this device. It can happen in a private window or when space has run out.',
+  'Azioni': 'Actions', 'Altre azioni': 'More actions', 'Menu': 'Menu', 'Nuovo documento': 'New document', 'Importa documenti': 'Import documents',
+  // fogli, sfondi, modelli
+  'Letter': 'Letter', 'Lettera': 'Letter', 'Quadrato': 'Square', 'Vuoto': 'Blank', 'Puntini': 'Dots', 'Righe': 'Lines', 'Quadretti': 'Grid',
+  'Isometrico': 'Isometric', 'Pentagramma': 'Staff', 'Grigio': 'Gray', 'Azzurro': 'Light blue', 'Rosa': 'Pink', 'Verde': 'Green', 'Sabbia': 'Sand',
+  'Ardesia': 'Slate', 'Bianca': 'White', 'Avorio': 'Ivory', 'Perla': 'Pearl', 'Lavagna': 'Blackboard', 'Argomento': 'Topic', 'Lista attività': 'To-do list',
+  'Riunione': 'Meeting', 'Appunti Cornell': 'Cornell notes', 'Due colonne': 'Two columns', 'Planner giornaliero': 'Daily planner',
+  'Planner settimanale': 'Weekly planner', 'Da fare': 'To do', 'Lunedì': 'Monday', 'Martedì': 'Tuesday', 'Mercoledì': 'Wednesday', 'Giovedì': 'Thursday',
+  'Venerdì': 'Friday', 'Sabato': 'Saturday', 'Domenica': 'Sunday', 'Note': 'Notes', 'Data': 'Date', 'Riassunto': 'Summary', 'Partecipanti': 'Participants',
+  'Ordine del giorno': 'Agenda', 'Decisioni': 'Decisions', 'Azioni da fare': 'Action items', 'Priorità': 'Priorities', 'Orari': 'Schedule',
+  'A4 verticale': 'A4 portrait', 'A4 orizzontale': 'A4 landscape', 'Verticale': 'Portrait', 'Orizzontale': 'Landscape', 'Personalizzato': 'Custom',
+  'Orientamento': 'Orientation', 'Larghezza': 'Width', 'Altezza': 'Height', 'Larghezza in millimetri': 'Width in millimeters', 'Altezza in millimetri': 'Height in millimeters',
+  'Misure da 50 a 1000 mm': 'Sizes from 50 to 1000 mm',
+  'Sfondo del foglio': 'Page background', 'Modelli': 'Templates', 'Motivo': 'Pattern', 'Distanza fra le righe': 'Line spacing', 'Passo': 'Spacing',
+  'Spessore': 'Thickness', 'Colore delle linee': 'Line color', 'Carta': 'Paper', 'Colonne': 'Columns', 'Testata con titolo': 'Header with title',
+  'Titolo della testata': 'Header title', 'Campo data': 'Date field', 'Margine a sinistra': 'Left margin', 'Caselle da spuntare': 'Checkboxes',
+  'Colonna Cornell': 'Cornell column', 'Personalizza': 'Customize', 'Formato': 'Size', 'Quante pagine': 'How many pages', 'Applica a': 'Apply to',
+  'Questa pagina': 'This page', 'Tutto il documento': 'Whole document', 'Salva come modello': 'Save as template', 'Rinomina il modello': 'Rename template',
+  'Nome del modello': 'Template name', 'Lo ritrovi fra i modelli, per i fogli nuovi e per le pagine che aggiungi.': 'You\'ll find it among the templates, for new sheets and for the pages you add.',
+  'Modifica il modello': 'Edit template', 'Nuovo modello': 'New template', 'Altro colore': 'Other color', 'Modello personale': 'Personal template',
+  'Scegli lo sfondo dei fogli. Lo cambi quando vuoi, pagina per pagina.': 'Choose the background of the sheets. You can change it whenever you like, page by page.',
+  // documento
+  'Salvataggio in corso': 'Saving', 'Salvato': 'Saved', 'Vai alla pagina': 'Go to page', 'Cerca nel testo': 'Search in text', 'Chiudi la ricerca': 'Close search',
+  'Risultato precedente': 'Previous result', 'Risultato successivo': 'Next result', 'Nessun risultato': 'No results',
+  'Aggiungi pagine o documenti': 'Add pages or documents', 'Schermo intero': 'Full screen', 'Esci dallo schermo intero': 'Exit full screen',
+  'Questo documento non c\'è più.': 'This document is gone.', 'Il PDF di questo documento non è ancora su questo dispositivo. Arriverà con la sincronizzazione.': 'This document\'s PDF is not on this device yet. It will arrive with sync.',
+  'Scrivi': 'Write', 'Leggi': 'Read', 'Apro il documento': 'Opening the document', 'Torna alla libreria': 'Back to library', 'Torna indietro': 'Go back',
+  'Cerca nel testo (Ctrl+F)': 'Search in text (Ctrl+F)', 'Schermo intero (F)': 'Full screen (F)', 'Condividi il PDF con i segni': 'Share the PDF with marks',
+  'Esci dallo schermo intero (Esc)': 'Exit full screen (Esc)', 'Password non corretta. Riprova.': 'Wrong password. Try again.',
+  'plico non salva la password: la chiede a ogni apertura.': 'plico doesn\'t save the password: it asks for it every time.', 'Questo file non è un PDF leggibile.': 'This file is not a readable PDF.',
+  'Scorri le pagine': 'Scroll through pages', 'Barra delle pagine': 'Page bar', 'Trascina per scorrere le pagine': 'Drag to scroll through pages',
+  'Chiudi la barra delle pagine': 'Close page bar',
+  // scrittura
+  'Inchiostro': 'Ink', 'Blu': 'Blue', 'Ruggine': 'Rust', 'Verderame': 'Verdigris', 'Acciaio': 'Steel', 'Ottone': 'Brass', 'Giallo': 'Yellow',
+  'Linea': 'Line', 'Freccia': 'Arrow', 'Rettangolo': 'Rectangle', 'Ellisse': 'Ellipse', 'Penna': 'Pen', 'Evidenziatore': 'Highlighter', 'Gomma': 'Eraser',
+  'Forme': 'Shapes', 'Forma': 'Shape', 'Dimensione': 'Size', 'Firma': 'Signature',
+  'penna': 'pen', 'evidenziatore': 'highlighter', 'gomma': 'eraser', 'forme': 'shapes', 'testo': 'text', 'seleziona': 'select',
+  'Il tratto segue la pressione della penna.': 'The stroke follows the pen pressure.',
+  'Il colore resta sotto il testo. Se parti da una parola, segue il testo.': 'The color stays under the text. If you start on a word, it follows the text.',
+  'Cancella il segno intero che tocca. Con la S Pen basta tenere premuto il tasto laterale.': 'Erases the whole mark it touches. With the S Pen just hold the side button.',
+  'Trascina per tracciare la forma.': 'Drag to draw the shape.',
+  'Tocca la pagina e scrivi. Tocca un testo per correggerlo; trascina la maniglia per spostarlo.': 'Tap the page and type. Tap a text to edit it; drag the handle to move it.',
+  'Tocca un segno o trascina un riquadro intorno ai segni. Poi spostali, ridimensionali dagli angoli, cambia colore, copiali o eliminali.': 'Tap a mark or drag a box around marks. Then move them, resize them from the corners, change color, copy or delete them.',
+  'Gomma: tocca i segni da cancellare': 'Eraser: tap the marks to erase', 'Questa pagina non ha segni.': 'This page has no marks.', 'Segni della pagina cancellati': 'Page marks cleared',
+  'plico non riesce a salvare su questo dispositivo. I segni restano finché tieni aperta questa pagina.': 'plico can\'t save on this device. Your marks stay as long as you keep this page open.',
+  'Non è stato possibile preparare la copia.': 'The copy couldn\'t be prepared.', 'Scrivi con il dito': 'Write with your finger',
+  'Ora il dito scrive, due dita scorrono': 'Now your finger writes, two fingers scroll', 'Ora il dito scorre': 'Now your finger scrolls',
+  'Gomma del tasto della penna attiva: tocca per spegnerla': 'Pen button eraser on: tap to turn it off', 'Gomma del tasto della penna': 'Pen button eraser',
+  'Altri strumenti': 'More tools', 'Inserisci un\'immagine o la firma': 'Insert an image or your signature', 'Tavolozza': 'Palette',
+  'Dimensione e altri colori': 'Size and more colors', 'Spessore e altri colori': 'Thickness and more colors', 'Chiudi la tavolozza': 'Close palette',
+  'Raddrizza tenendo premuto': 'Straighten by holding', 'Agganciato al testo': 'Snap to text', 'Linea dritta automatica': 'Automatic straight line',
+  'Spessore preciso': 'Precise thickness', 'Cancella i segni di questa pagina': 'Clear the marks on this page',
+  'Il tasto della penna non fa nulla: lo cambi nelle Impostazioni.': 'The pen button does nothing: you can change it in Settings.',
+  'Premi una volta il tasto della penna, vicino allo schermo, per passare alla gomma e tornare indietro.': 'Press the pen button once, near the screen, to switch to the eraser and back.',
+  'Con la penna basta tenere premuto il tasto laterale.': 'With the pen just hold the side button.', 'Strumenti di scrittura': 'Writing tools',
+  'Annulla (Ctrl+Z)': 'Undo (Ctrl+Z)', 'Ripeti (Ctrl+Maiusc+Z)': 'Redo (Ctrl+Shift+Z)', 'Leggi (Esc)': 'Read (Esc)',
+  'Tieni premuta la barra per spostarla': 'Hold the bar to move it', 'Sposta la barra': 'Move the bar',
+  'Sposta il testo': 'Move text', 'Trascina per spostare': 'Drag to move', 'Alcuni caratteri non si vedranno negli altri lettori PDF.': 'Some characters won\'t show in other PDF readers.',
+  '1 segno selezionato': '1 mark selected', 'Delete': 'Delete', 'Backspace': 'Backspace',
+  'Immagine inserita: trascinala o ridimensionala dagli angoli': 'Image inserted: drag it or resize it from the corners',
+  'Questa immagine non si apre. Prova con un file PNG o JPEG.': 'This image won\'t open. Try a PNG or JPEG file.', 'Riquadro per la firma': 'Signature box',
+  'Firma inserita: trascinala dove serve': 'Signature inserted: drag it where you need it', 'Disegna la firma': 'Draw your signature',
+  'Con la penna o con il dito. Resta salvata su questo dispositivo.': 'With the pen or your finger. It stays saved on this device.',
+  'La firma è vuota.': 'The signature is empty.', 'Disegnane una nuova': 'Draw a new one', 'Usa questa firma': 'Use this signature',
+  'Scrivi il testo': 'Type the text', 'Colore del testo': 'Text color', 'Elimina i segni scelti': 'Delete selected marks', 'Copia i segni scelti': 'Copy selected marks',
+  // pagine
+  'plico non riesce a cambiare le pagine di questo PDF.': 'plico can\'t change the pages of this PDF.', 'Un documento ha almeno una pagina.': 'A document has at least one page.',
+  'Pagina aggiunta': 'Page added', 'Pagina spostata': 'Page moved', 'Nessuna pagina da inserire.': 'No pages to insert.',
+  'Questo documento non ha fogli di plico: lo sfondo si cambia solo sulle pagine create in plico.': 'This document has no plico sheets: the background can only be changed on pages created in plico.',
+  'Sfondo cambiato in tutto il documento': 'Background changed in the whole document',
+  'Sfondo cambiato sui fogli di plico; le pagine del PDF restano come sono.': 'Background changed on plico sheets; the PDF pages stay as they are.',
+  'Questa pagina viene dal PDF: il suo sfondo non si cambia. Aggiungere dopo una pagina vuota con lo sfondo che scegli?': 'This page comes from the PDF: its background can\'t be changed. Add a blank page after it with the background you choose?',
+  'Aggiungi una pagina': 'Add a page', 'In testa al documento': 'At the start of the document', 'Alla fine': 'At the end', 'Dove': 'Where',
+  'Pagine vuote': 'Blank pages', 'Con lo sfondo e il modello che scegli': 'With the background and template you choose', 'Un documento della libreria': 'A document from the library',
+  'Tutte le pagine o solo alcune, con i loro segni': 'All pages or just some, with their marks', 'File dal dispositivo': 'Files from the device',
+  'PDF, ePub, fumetti CBZ, immagini, testi: anche più di uno': 'PDF, ePub, CBZ comics, images, text: even more than one',
+  'Nella libreria non ci sono altri documenti.': 'There are no other documents in the library.', 'Pagine da inserire, per esempio 1-3, 5': 'Pages to insert, for example 1-3, 5',
+  'Inserisci un documento': 'Insert a document', 'Scegli un documento.': 'Choose a document.', 'Pagine: scrivi per esempio 1-3, 5.': 'Pages: type for example 1-3, 5.',
+  'Aggiungi pagina vuota dopo': 'Add blank page after', 'Sfondo (pagina del PDF)': 'Background (PDF page)', 'Elimina la pagina': 'Delete page',
+  'Sposta prima': 'Move earlier', 'Sposta dopo': 'Move later', 'Aggiungi qui': 'Add here', 'Prima': 'Before', 'Dopo': 'After',
+  // impostazioni e guida
+  'A cosa serve': 'What it\'s for', 'Come funziona': 'How it works', 'Colore e tratto': 'Color and stroke', 'Il tasto della penna': 'The pen button',
+  'Pagine e documenti': 'Pages and documents', 'Sfondi e modelli': 'Backgrounds and templates', 'Esempio': 'Example', 'Attenzione': 'Be careful',
+  'plico apre i tuoi documenti, te li fa leggere e ti lascia scriverci sopra a mano. Legge i PDF e anche libri ePub e FB2, fumetti CBZ, immagini, testi e Markdown: li trasforma in PDF, così li sottolinei e ci scrivi come su un PDF. I documenti restano su questo dispositivo.': 'plico opens your documents, lets you read them and write on them by hand. It reads PDFs and also ePub and FB2 books, CBZ comics, images, text and Markdown: it turns them into PDFs, so you can underline and write on them as on a PDF. Your documents stay on this device.',
+  'Importa uno o più documenti con il + o con Importa. Tocca un documento per leggerlo. Tocca Scrivi per usare penna, evidenziatore e gomma; tocca Leggi per tornare alla lettura. Con una penna, come la S Pen, la penna scrive e il dito scorre. Ogni segno si salva da solo. Il pulsante Schermo intero, o il tasto F, nasconde tutto tranne la pagina, in lettura e in scrittura. Tieni premuta la barra degli strumenti e trascinala su un lato qualsiasi dello schermo. Il numero di pagina in alto apre una barra per scorrere velocemente le pagine.': 'Import one or more documents with + or Import. Tap a document to read it. Tap Write to use pen, highlighter and eraser; tap Read to go back to reading. With a pen, like the S Pen, the pen writes and your finger scrolls. Every mark saves itself. The Full screen button, or the F key, hides everything but the page, while reading and writing. Hold the writing toolbar and drag it to any edge of the screen. The page number at the top opens a bar to slide quickly through the pages.',
+  'Tocca il colore attivo, o di nuovo lo strumento attivo, per aprire la tavolozza: colori, colori tuoi, spessore con l\'anteprima del tratto. Appena scegli un colore o uno spessore la tavolozza si chiude e il tratto successivo lo usa.': 'Tap the active color, or the active tool again, to open the palette: colors, your own colors, thickness with a stroke preview. As soon as you pick a color or a thickness the palette closes and the next stroke uses it.',
+  'Tieni premuto il tasto laterale della S Pen mentre scrivi e la penna diventa una gomma; lo lasci e torna penna. Nelle Impostazioni puoi scegliere che una pressione accenda e spenga la gomma, oppure che il tasto non faccia nulla. La gomma in fondo alle penne che la hanno funziona sempre.': 'Hold the S Pen side button while writing and the pen becomes an eraser; release it and it\'s a pen again. In Settings you can choose that one press turns the eraser on and off, or that the button does nothing. The eraser at the end of pens that have one always works.',
+  'Da Pagine, nel menu del documento, vedi tutte le pagine: tocca + fra una pagina e l\'altra per aggiungere in quel punto pagine vuote, un documento della libreria (anche solo alcune pagine) o file del dispositivo. Sposti ed elimini le pagine con le frecce e il menu. Se importi più file insieme, plico ti chiede se tenerli separati o farne un solo documento, nell\'ordine che scegli e con le pagine che vuoi.': 'From Pages, in the document menu, you see all the pages: tap + between two pages to add blank pages, a document from the library (even just some pages) or files from the device at that point. Move and delete pages with the arrows and the menu. If you import several files together, plico asks whether to keep them separate or make one document, in the order you choose and with the pages you want.',
+  'Un documento vuoto nasce con lo sfondo che scegli: bianco, puntini, righe, quadretti, isometrico, pentagramma, oppure un modello come Cornell, colonne, attività, riunione, agenda del giorno o della settimana, in formato A5, A4, A3, Lettera, quadrato o con misure personalizzate. Con Personalizza cambi passo, spessore, colore delle linee, carta, colonne, testata, margine. Salva come modello per riusarlo. Dal menu del documento, Sfondo del foglio cambia la pagina o tutto il documento. Nelle Impostazioni scegli gli sfondi predefiniti.': 'A blank document starts with the background you choose: blank, dots, lines, grid, isometric, staff, or a template like Cornell, columns, to-do, meeting, daily or weekly planner, in A5, A4, A3, Letter, square or a custom size. With Customize you change spacing, thickness, line color, paper, columns, header, margin. Save as template to reuse it. From the document menu, Page background changes the page or the whole document. In Settings you choose the default backgrounds.',
+  'Con Testo scrivi con la tastiera; con Forme tracci linee, frecce, rettangoli ed ellissi; con Seleziona sposti, ridimensioni, copi o elimini i segni. Dal menu inserisci un\'immagine o la tua firma. Nella libreria tieni premuto un documento per sceglierne più di uno, poi trascinali su una cartella o uniscili. Le cartelle hanno un colore e un\'icona a scelta. Doppio tocco per ingrandire, tocco con due dita per annullare.': 'With Text you type with the keyboard; with Shapes you draw lines, arrows, rectangles and ellipses; with Select you move, resize, copy or delete marks. From the menu you insert an image or your signature. In the library hold a document to select more than one, then drag them onto a folder or merge them. Folders have a color and an icon of your choice. Double tap to zoom, two-finger tap to undo.',
+  'Ti arriva un modulo. Condividi > plico, firmi, poi Condividi per rimandarlo. Chi lo riceve vede la firma con qualsiasi lettore PDF.': 'You receive a form. Share > plico, sign, then Share to send it back. Whoever receives it sees the signature in any PDF reader.',
+  'I documenti vivono nel browser di questo dispositivo: se cancelli i dati del sito o disinstalli l\'app, li perdi. Esporta ogni tanto una copia di sicurezza dalle Impostazioni. Su iPhone il sistema può svuotare l\'archivio dopo un lungo periodo senza uso. plico regge documenti fino a 200 MB; uno molto grande si apre più lentamente. plico non modifica il testo dei PDF e non apre file Word, Excel o PowerPoint: esportali in PDF dall\'app che li ha creati.': 'Documents live in this device\'s browser: if you clear the site data or uninstall the app, you lose them. Export a backup from Settings now and then. On iPhone the system may clear storage after a long period without use. plico handles documents up to 200 MB; a very large one opens more slowly. plico doesn\'t edit the text of PDFs and doesn\'t open Word, Excel or PowerPoint files: export them to PDF from the app that created them.',
+  'Quando importo un file, plico ne fa una copia?': 'When I import a file, does plico make a copy?',
+  'Sì. plico copia il documento nel proprio archivio, dentro il browser di questo dispositivo. Il file originale resta dov\'era e non viene mai modificato.': 'Yes. plico copies the document into its own storage, inside this device\'s browser. The original file stays where it was and is never modified.',
+  'Se cancello il file originale, sparisce anche da plico?': 'If I delete the original file, does it disappear from plico too?',
+  'No. La copia di plico è indipendente: puoi cancellare, spostare o rinominare l\'originale senza conseguenze. Vale anche al contrario: eliminare un documento in plico non tocca l\'originale.': 'No. plico\'s copy is independent: you can delete, move or rename the original with no consequences. It also works the other way round: deleting a document in plico doesn\'t touch the original.',
+  'Dove trovo i documenti con i miei segni?': 'Where do I find the documents with my marks?',
+  'Non si vedono nell\'Archivio del telefono. Usa Condividi o Salva una copia: ottieni un PDF con i segni, che si apre con qualsiasi lettore, anche per stampare.': 'They don\'t show in the phone\'s Files app. Use Share or Save a copy: you get a PDF with your marks, which opens in any reader, also for printing.',
+  'Che cosa succede a ePub, fumetti e immagini?': 'What happens to ePubs, comics and images?',
+  'plico li trasforma in PDF al momento dell\'importazione: i libri con impaginazione da lettura, le immagini e i fumetti una pagina per immagine. Da lì in poi li leggi e ci scrivi come su un PDF. I fumetti CBR, che sono archivi RAR, vanno prima convertiti in CBZ.': 'plico turns them into PDFs when importing: books with a reading layout, images and comics one page per image. From then on you read and write on them as on a PDF. CBR comics, which are RAR archives, must be converted to CBZ first.',
+  'Si sincronizza fra più dispositivi?': 'Does it sync between devices?',
+  'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.': 'Dropbox sync is ready and turns on as soon as the app is connected to its Dropbox account. Until then use Export all and Import a backup.',
+  'Come cambio la lingua?': 'How do I change the language?',
+  'Nelle Impostazioni, sezione Aspetto: Lingua. Puoi scegliere italiano, inglese o la lingua del dispositivo. L\'app si riapre nella lingua scelta.': 'In Settings, Appearance section: Language. You can choose Italian, English or the device language. The app reopens in the chosen language.',
+  'pdf.js 6.4.299, Mozilla: licenza Apache 2.0, con i font standard Foxit e Liberation e le rispettive licenze.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: licenza MIT.\n\nSpace Grotesk, Space Mono e Poppins: SIL Open Font License 1.1.\n\nIl testo completo delle licenze è nel file LICENZE.txt del sito e in lib/pdfjs/LICENSE.': 'pdf.js 6.4.299, Mozilla: Apache 2.0 license, with the Foxit and Liberation standard fonts and their licenses.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: MIT license.\n\nSpace Grotesk, Space Mono and Poppins: SIL Open Font License 1.1.\n\nThe full text of the licenses is in the LICENZE.txt file on the site and in lib/pdfjs/LICENSE.',
+  'Non ci sono documenti da esportare.': 'There are no documents to export.', 'Preparo la copia di sicurezza': 'Preparing the backup', 'Copia salvata': 'Backup saved',
+  'Questo file non è una copia di sicurezza di plico.': 'This file is not a plico backup.', 'Importa una copia': 'Import a backup',
+  'Aggiunge ciò che manca e tiene la versione più recente.': 'Adds what\'s missing and keeps the most recent version.', 'I documenti di adesso vanno nel Cestino.': 'The current documents go to the Trash.',
+  'Importo la copia': 'Importing the backup', '1 documento importato': '1 document imported',
+  'plico non riesce a importare la copia su questo dispositivo. Nulla è andato perso.': 'plico can\'t import the backup on this device. Nothing was lost.',
+  'Scrittura': 'Writing', 'Barra degli strumenti': 'Toolbar', 'Su tablet e PC': 'On tablets and computers', 'Destra': 'Right', 'Sinistra': 'Left',
+  'In alto': 'Top', 'In basso': 'Bottom', 'Puoi anche tenerla premuta e trascinarla su un lato': 'You can also hold it and drag it to an edge',
+  'Tieni ferma la penna a fine tratto': 'Hold the pen still at the end of the stroke', 'Per l\'evidenziatore': 'For the highlighter',
+  'Evidenziatore agganciato al testo': 'Highlighter snaps to text', 'Se parti da una parola, segue le righe del testo': 'If you start on a word, it follows the lines of text',
+  'Tasto della penna': 'Pen button', 'Tienilo premuto per cancellare': 'Hold it to erase', 'Premilo per passare alla gomma e tornare': 'Press it to switch to the eraser and back',
+  'Non fa nulla': 'Does nothing', 'Alterna': 'Toggle', 'Prova la penna': 'Test the pen', 'Pressione, inclinazione, tasto laterale': 'Pressure, tilt, side button',
+  'Firma salvata': 'Saved signature', 'Su questo dispositivo': 'On this device', 'Firma cancellata': 'Signature deleted', 'Aspetto': 'Appearance', 'Tema': 'Theme',
+  'Automatico': 'Automatic', 'Chiaro': 'Light', 'Scuro': 'Dark', 'Animazione di avvio': 'Startup animation', 'Spenta anche con "riduci movimento"': 'Also off with "reduce motion"',
+  'Lingua': 'Language', 'Del dispositivo': 'Device', 'Italiano': 'Italiano', 'English': 'English', 'L\'app si riapre nella lingua scelta': 'The app reopens in the chosen language',
+  'Fogli e modelli': 'Sheets and templates', 'Documento vuoto nuovo': 'New blank document', 'Sfondo e formato proposti quando crei un documento vuoto.': 'Background and size suggested when you create a blank document.',
+  'Pagine aggiunte': 'Added pages', 'Sfondo proposto per le pagine vuote che aggiungi a un PDF.': 'Background suggested for the blank pages you add to a PDF.',
+  'Parti da un modello e personalizzalo': 'Start from a template and customize it', 'Crea un modello tuo, per esempio un planner o un foglio a colonne': 'Create your own template, for example a planner or a sheet with columns',
+  'Archivio': 'Storage', 'Spazio usato': 'Space used', 'Protezione dalla pulizia': 'Protection from cleanup', 'Il browser non cancella i documenti se manca spazio': 'The browser doesn\'t delete documents when space runs low',
+  'Non attiva': 'Off', 'plico chiede al browser di non cancellare i documenti quando lo spazio del dispositivo finisce. Il browser può dire di no, per esempio se plico non è installata: in quel caso esporta più spesso una copia di sicurezza.': 'plico asks the browser not to delete documents when the device runs out of space. The browser may say no, for example if plico is not installed: in that case export a backup more often.',
+  'Protezione attiva': 'Protection on', 'Il browser non ha concesso la protezione. Esporta ogni tanto una copia.': 'The browser didn\'t grant protection. Export a backup now and then.',
+  'Esporta tutto': 'Export all', 'Nessuna copia finora': 'No backup so far', 'Unisci o Sostituisci': 'Merge or Replace', 'Svuota il cestino': 'Empty trash',
+  'Guida': 'Guide', 'Come funziona e domande frequenti': 'How it works and frequently asked questions', 'Domande frequenti': 'Frequently asked questions',
+  'Come funziona plico, passo per passo': 'How plico works, step by step', 'Copie dei file, formati, sincronizzazione': 'File copies, formats, sync',
+  'Versione e licenze': 'Version and licenses', 'Licenze': 'Licenses', 'pdf.js (Apache 2.0), perfect-freehand (MIT), caratteri (OFL)': 'pdf.js (Apache 2.0), perfect-freehand (MIT), fonts (OFL)',
+  // penna
+  'Dito': 'Finger', 'Mouse': 'Mouse', 'Pressione': 'Pressure', 'Inclinazione': 'Tilt', 'Vicina allo schermo': 'Near the screen', 'Eventi al secondo': 'Events per second',
+  'Punti per evento': 'Points per event', 'Riquadro per provare la penna': 'Box to test the pen', 'Rilevato': 'Detected', 'Torna alle impostazioni': 'Back to settings',
+  'Tasto laterale': 'Side button', 'Gomma della penna': 'Pen eraser', 'Non rilevato': 'Not detected',
+  'Scrivi nel riquadro. Premi il tasto laterale della S Pen per vedere se plico lo riconosce; avvicina la penna senza toccare per la sospensione.': 'Write in the box. Press the S Pen side button to see if plico recognizes it; bring the pen close without touching to test hovering.',
+  // sincronizzazione
+  'Il collegamento con Dropbox è scaduto. Collega di nuovo.': 'The Dropbox connection has expired. Connect again.', 'Dropbox non risponde come dovrebbe': 'Dropbox is not responding as it should',
+  'Collegamento con Dropbox annullato.': 'Dropbox connection cancelled.', 'Il collegamento con Dropbox non è andato a buon fine. Riprova.': 'The Dropbox connection failed. Try again.',
+  'Dropbox non è collegato.': 'Dropbox is not connected.', 'Lo spazio su Dropbox è finito. I documenti restano su questo dispositivo.': 'Your Dropbox space is full. Documents stay on this device.',
+  'Dropbox ha rifiutato la richiesta': 'Dropbox refused the request', 'Sincronizzazione in corso': 'Syncing', 'qualcosa non è andato': 'something went wrong',
+  'Sincronizzazione': 'Sync', 'i file su Dropbox cambiano mentre plico li aggiorna. Riprova fra poco.': 'the files on Dropbox are changing while plico updates them. Try again shortly.',
+  'Il documento è cambiato su un altro dispositivo: chiudilo e riaprilo per vederlo aggiornato.': 'The document changed on another device: close and reopen it to see it updated.',
+  'Dropbox in arrivo': 'Dropbox coming soon', 'Dropbox': 'Dropbox', 'Dropbox non collegato': 'Dropbox not connected',
+  'La sincronizzazione con Dropbox è pronta e si attiva con un prossimo aggiornamento, quando l\'app sarà collegata al suo account Dropbox. Intanto usa Esporta tutto e Importa una copia.': 'Dropbox sync is ready and will turn on with a future update, once the app is connected to its Dropbox account. In the meantime use Export all and Import a backup.',
+  'I documenti vanno nella cartella Applicazioni/plico del tuo Dropbox. Ad app chiusa non si sincronizza nulla.': 'Documents go into the Apps/plico folder of your Dropbox. Nothing syncs while the app is closed.',
+  'Solo con Wi-Fi': 'Wi-Fi only', 'Con la rete mobile le modifiche restano in coda': 'On mobile data, changes wait in the queue',
+  'I documenti restano su questo dispositivo e su Dropbox.': 'Documents stay on this device and on Dropbox.', 'Il collegamento con Dropbox non è andato a buon fine.': 'The Dropbox connection failed.',
+  'Qualcosa non è andato. Riprova.': 'Something went wrong. Try again.', 'Sincronizza ora': 'Sync now', 'In coda': 'Queued', 'Non sincronizzato': 'Not synced',
+  // formati e conversione
+  'Lettura del PDF': 'Reading the PDF', 'Nessuna immagine leggibile': 'No readable image', 'EPUB senza indice': 'EPUB without a table of contents',
+  'Nessuna immagine nel fumetto': 'No images in the comic', 'Formato non riconosciuto': 'Unrecognized format', 'Appunti': 'Notes',
+  // titoli della scheda del browser
+  'Leggi i PDF e scrivici sopra a mano': 'Read PDFs and write on them by hand',
+  'Parole chiave': 'Keywords', 'Settimana dal': 'Week of', 'orizzontale': 'landscape', 'verticale': 'portrait',
+  'Barra a destra': 'Toolbar on the right', 'Barra a sinistra': 'Toolbar on the left', 'Barra in alto': 'Toolbar at the top', 'Barra in basso': 'Toolbar at the bottom'
+};
+
+// testi con parti variabili: [modello, sostituzione]. Le parti fra parentesi si traducono a loro volta se sono nel dizionario.
+const N = '(\\d+)', Q = '"(.+)"', X = '(.+)';
+const MODELLI_TESTO = [
+  [`^${X} \\(1 pagina\\)$`, '$1 (1 page)'], [`^${X} \\(${N} pagine\\)$`, '$1 ($2 pages)'],
+  [`^${Q} è protetto da password: non si può inserire\\.$`, '"$1" is password protected: it can\'t be inserted.'],
+  [`^${Q} è protetto da password: non si può unire\\.$`, '"$1" is password protected: it can\'t be merged.'],
+  [`^${Q} non si apre\\.$`, '"$1" won\'t open.'], [`^${Q} inserito$`, '"$1" inserted'], [`^${N} documenti inseriti$`, '$1 documents inserted'],
+  [`^Aggiungi dopo la pagina ${N}$`, 'Add after page $1'], [`^Azioni per la cartella ${X}$`, 'Actions for folder $1'], [`^Azioni per la pagina ${N}$`, 'Actions for page $1'],
+  [`^Azioni per ${X}$`, 'Actions for $1'], [`^Barra ${X}, raddrizza (acceso|spento)$`, 'Toolbar $1, straighten $2'],
+  [`^Colore personale ${X}$`, 'Custom color $1'], [`^Colore: ${X}$`, 'Color: $1'], [`^Colore ${X}$`, 'Color $1'],
+  [`^Copia salvata\\. ${N} documenti protetti sono senza i segni: aprili e salva una copia\\.$`, 'Backup saved. $1 protected documents are without marks: open them and save a copy.'],
+  [`^Copiati ${N} segni$`, 'Copied $1 marks'], [`^Di nuovo ${X}$`, 'Back to $1'], [`^Dimensione ${N} punti$`, 'Size $1 points'],
+  [`^Documento unito: ${X}$`, 'Merged document: $1'], [`^Dopo la pagina ${N}$`, 'After page $1'], [`^Dropbox - ${X}$`, 'Dropbox - $1'],
+  [`^Dropbox collegato: ${X}$`, 'Dropbox connected: $1'], [`^Dropbox collegato$`, 'Dropbox connected'], [`^Duplicato: ${X}$`, 'Duplicated: $1'],
+  [`^Elimina il modello ${X}$`, 'Delete template $1'], [`^Eliminare il modello ${Q}\\? I fogli già fatti restano come sono\\.$`, 'Delete the template "$1"? Sheets already made stay as they are.'],
+  [`^Eliminare per sempre ${N} documenti\\? Non si può annullare\\.$`, 'Delete $1 documents forever? This can\'t be undone.'],
+  [`^Eliminare per sempre ${Q}\\? Non si può annullare\\.$`, 'Delete "$1" forever? This can\'t be undone.'],
+  [`^Eliminati ${N} segni$`, 'Deleted $1 marks'], [`^Errore: ${X}$`, 'Error: $1'], [`^Icona ${X}$`, 'Icon $1'],
+  [`^Importa ${N} documenti$`, 'Import $1 documents'], [`^Importato: ${X}$`, 'Imported: $1'], [`^Importo ${N} documenti$`, 'Importing $1 documents'], [`^Importo ${X}$`, 'Importing $1'],
+  [`^Inserisci ${N} file$`, 'Insert $1 files'],
+  [`^La copia contiene ${X} e ${N} cartelle\\.$`, 'The backup contains $1 and $2 folders.'],
+  [`^La pagina ${N} ha dei segni\\. Eliminarla insieme ai suoi segni\\?$`, 'Page $1 has marks. Delete it together with its marks?'],
+  [`^La pagina ${N} viene dal PDF: scegli "Tutto il documento" per cambiare i fogli di plico\\.$`, 'Page $1 comes from the PDF: choose "Whole document" to change the plico sheets.'],
+  [`^La pagina ${N} viene dal PDF: puoi cambiare gli altri fogli di plico\\.$`, 'Page $1 comes from the PDF: you can change the other plico sheets.'],
+  [`^Manca il PDF originale di ${Q} su questo dispositivo\\.$`, 'The original PDF of "$1" is missing on this device.'],
+  [`^Modello salvato: ${X}$`, 'Template saved: $1'], [`^Nessun documento ha ${Q} nel nome\\.$`, 'No document has "$1" in its name.'],
+  [`^Nuovi documenti: ${X}, ${X}$`, 'New documents: $1, $2'], [`^Ordina: ${X}$`, 'Sort: $1'],
+  [`^Pagina ${N}$`, 'Page $1'], [`^Pagina ${N} eliminata$`, 'Page $1 deleted'], [`^Pagina ${N} di ${N}, vai alla pagina$`, 'Page $1 of $2, go to page'], [`^Pagina ${N} di ${N}, scorri le pagine$`, 'Page $1 of $2, scroll through pages'],
+  [`^Pagina ${N} di ${N}$`, 'Page $1 of $2'], [`^Pagina ${N}: ${X}$`, 'Page $1: $2'], [`^Pagina, da 1 a ${N}$`, 'Page, from 1 to $1'],
+  [`^Pagine di ${Q}: scrivi per esempio 1-3, 5\\.$`, 'Pages of "$1": type for example 1-3, 5.'], [`^Pagine di ${X}, per esempio 1-3, 5$`, 'Pages of $1, for example 1-3, 5'],
+  [`^Pagine vuote aggiunte a un PDF: ${X}\\. Nei fogli di plico la pagina nuova riprende lo sfondo di quella vicina\\.$`, 'Blank pages added to a PDF: $1. In plico sheets the new page takes the background of the one next to it.'],
+  [`^Preparo ${Q}$`, 'Preparing "$1"'], [`^Preparo ${N} file$`, 'Preparing $1 files'], [`^Preparo ${N} PDF$`, 'Preparing $1 PDFs'],
+  [`^Prima di pag\\. ${N}$`, 'Before p. $1'], [`^Dopo pag\\. ${N}$`, 'After p. $1'],
+  [`^Ripristinato: ${X}$`, 'Restored: $1'], [`^Ripristinati ${N} documenti$`, 'Restored $1 documents'],
+  [`^Scrivi un numero da 1 a ${N}\\.$`, 'Type a number from 1 to $1.'], [`^Sfondo della pagina ${N} cambiato$`, 'Page $1 background changed'],
+  [`^Sincronizzato alle ${X}$`, 'Synced at $1'], [`^Spessore ${N} di 5$`, 'Thickness $1 of 5'],
+  [`^Spostati ${N} elementi in ${X}$`, 'Moved $1 items to $2'], [`^Spostato in ${X}$`, 'Moved to $1'], [`^Spostati nel cestino: ${N} elementi$`, 'Moved to trash: $1 items'],
+  [`^Tavolozza: colore ${X}$`, 'Palette: color $1'], [`^Tavolozza: ${X}$`, 'Palette: $1'], [`^Tema ${X}, ${X}$`, 'Theme: $1, $2'], [`^Tema ${X}$`, 'Theme: $1'],
+  [`^Ultima copia: ${X}$`, 'Last backup: $1'], [`^${X} - ultima copia ${X}$`, '$1 - last backup $2'], [`^${X} - nessuna copia finora$`, '$1 - no backup so far'],
+  [`^Unisci ${N} documenti$`, 'Merge $1 documents'], [`^Unisco ${N} documenti$`, 'Merging $1 documents'], [`^Vai alla pagina ${N}$`, 'Go to page $1'],
+  [`^${N} documenti importati$`, '$1 documents imported'], [`^${N} documenti su questo dispositivo$`, '$1 documents on this device'], [`^1 documento su questo dispositivo$`, '1 document on this device'],
+  [`^${N} documenti$`, '$1 documents'], [`^${N} elementi$`, '$1 items'], [`^${X}, ${N} elementi$`, '$1, $2 items'], [`^${N} pagine$`, '$1 pages'], [`^${N} pagine aggiunte$`, '$1 pages added'],
+  [`^${N} segni selezionati$`, '$1 marks selected'], [`^${N} selezionati$`, '$1 selected'], [`^${X} pag\\.$`, '$1 p.'], [`^${X} - ${X} pag\\.$`, '$1 - $2 p.'], [`^${X} - ${X} pag\\. - ${X}$`, '$1 - $2 p. - $3'],
+  [`^(1 pagina|${N} pagine)\\. Tocca \\+ per aggiungere pagine o documenti in quel punto\\.$`, '$1. Tap + to add pages or documents at that point.'],
+  [`^${X} - pagina ${N} di ${X}$`, '$1 - page $2 of $3'], [`^(-?\\d+) gradi, (-?\\d+) gradi$`, '$1 degrees, $2 degrees'],
+  [`^${X} - plico$`, '$1 - plico'], [`^versione ${X}$`, 'version $1'], [`^plico ${X} - by$`, 'plico $1 - by'],
+  [`^${X} \\(${X}, ${X}\\)$`, '$1 ($2, $3)'], [`^Pagina ${N}, ${X}$`, 'Page $1, $2'],
+  [`^plico non riesce a leggere questo file \\(${X}\\): ${Q}\\. Non è stato importato\\.$`, 'plico can\'t read this file ($1): "$2". It was not imported.'],
+  [`^plico non riesce a salvare ${Q} su questo dispositivo\\. Non è stato importato\\.$`, 'plico can\'t save "$1" on this device. It was not imported.'],
+  [`^Spazio libero: ${X}$`, 'Free space: $1'], [`^Pagina ${N} di ${N} - ${X}$`, 'Page $1 of $2 - $3'],
+  [`^${X} \\(([A-Z])\\)$`, '$1 ($2)'],
+  [`^${X} - ${X}$`, '$1 - $2']
+].map(([m, s]) => [new RegExp(m, 's'), s]);
+const ATTRIBUTI = ['aria-label', 'title', 'placeholder'];
+const PICCOLI = { 'acceso': 'on', 'spento': 'off', 'automatico': 'automatic', 'chiaro': 'light', 'scuro': 'dark', 'a destra': 'on the right', 'a sinistra': 'on the left',
+  'in alto': 'at the top', 'in basso': 'at the bottom', 'libro': 'book', 'lavoro': 'work', 'casa': 'home', 'scuola': 'school', 'soldi': 'money', 'cuore': 'heart',
+  'viaggio': 'travel', 'salute': 'health', 'musica': 'music', 'foto': 'photo', 'auto': 'car', 'idea': 'idea', 'contratto': 'contract', 'persone': 'people',
+  'cartella': 'folder', 'stella': 'star', 'Tutti i documenti': 'All documents' };
+
+const memo = new Map();
+export function t(s) {
+  if (!INGLESE || typeof s !== 'string' || !s) return s;
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2];
+  if (!core || !/[a-zàèéìòù]/i.test(core)) return s;
+  if (memo.has(core)) { const v = memo.get(core); return v === core ? s : m[1] + v + m[3]; }
+  const v = traduci(core, 0);
+  if (memo.size > 4000) memo.clear();
+  memo.set(core, v);
+  return v === core ? s : m[1] + v + m[3];
+}
+function traduci(s, livello) {
+  if (Object.prototype.hasOwnProperty.call(DIZ, s)) return DIZ[s];
+  if (livello > 0 && Object.prototype.hasOwnProperty.call(PICCOLI, s)) return PICCOLI[s];
+  if (livello > 2) return s;
+  for (const [re, sost] of MODELLI_TESTO) {
+    const r = re.exec(s); if (!r) continue;
+    return sost.replace(/\$(\d)/g, (_, i) => traduci(r[+i] ?? '', livello + 1));
+  }
+  return s;
+}
+
+// ---------- osservatore della pagina ----------
+const SALTA = '.pdfViewer, [translate="no"], .editor-testo, [contenteditable], script, style, textarea';
+function salta(n) { const e = n.nodeType === 1 ? n : n.parentElement; return !e || !!e.closest(SALTA); }
+function testoNodo(n) { const v = n.nodeValue, w = t(v); if (w !== v) n.nodeValue = w; }
+function attributi(e) { for (const a of ATTRIBUTI) { const v = e.getAttribute(a); if (v) { const w = t(v); if (w !== v) e.setAttribute(a, w); } } }
+function percorri(radice) {
+  if (radice.nodeType === 3) { if (!salta(radice)) testoNodo(radice); return; }
+  if (radice.nodeType !== 1 || salta(radice)) return;
+  attributi(radice);
+  const w = document.createTreeWalker(radice, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => (n.nodeType === 1 && n.matches(SALTA) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  let n; while ((n = w.nextNode())) { if (n.nodeType === 3) testoNodo(n); else attributi(n); }
+}
+if (INGLESE && typeof document !== 'undefined') {
+  document.documentElement.lang = 'en';
+  percorri(document.documentElement);
+  new MutationObserver(lista => {
+    for (const m of lista) {
+      if (m.type === 'childList') { for (const n of m.addedNodes) percorri(n); }
+      else if (m.type === 'characterData') { if (!salta(m.target)) testoNodo(m.target); }
+      else if (m.type === 'attributes' && !salta(m.target)) { const v = m.target.getAttribute(m.attributeName); if (v) { const w = t(v); if (w !== v) m.target.setAttribute(m.attributeName, w); } }
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTI });
+}

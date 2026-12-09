@@ -1,11 +1,11 @@
 // Libreria: viste, cartelle, importazione, menu del documento, Cestino, ricerca, ordinamento.
-import { $, el, id as nuovoId, data, peso, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, stretta, scarica, sha16, PESO_MASSIMO, GIORNO, dataFile } from './20-base.js';
+import { $, el, id as nuovoId, data, peso, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, stretta, scarica, sha16, PESO_MASSIMO, GIORNO, dataFile, INGLESE, MESI } from './20-base.js';
 import { icona, marchio, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga, apriLivello, ICONE_CARTELLA, segmenti } from './25-interfaccia.js';
 import { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta, tutteImpostazioni } from './30-archivio.js';
 import { potaLapidi } from './37-unione.js';
 import { apriDocumento, miniatura, scomponiBlob, fileDi } from './40-pdf.js';
 import { pdfVuoto } from './41-vuoto.js';
-import { FORMATI, sfondoDi } from './38-sfondi.js';
+import { misuraFormato, sfondoDi } from './38-sfondi.js';
 import { riconosci, convertiInPdf, senzaEstensione, TIPI_ACCETTATI, NOMI_FORMATO } from './45-converti.js';
 
 export const COLORI_CARTELLA = [
@@ -241,10 +241,10 @@ export function scegliFile(opz = {}) {
 }
 export async function nuovoVuoto(stile, formato) {
   stile = stile || L.imp.sfondoNuovo || 'righe'; formato = formato || L.imp.formatoNuovo || 'A4';
-  const misura = FORMATI[formato] || FORMATI.A4, spec = sfondoDi(stile);
+  const misura = misuraFormato(formato), spec = sfondoDi(stile);
   const bytes = pdfVuoto(1, spec, misura), base = new Blob([bytes], { type: 'application/pdf' });
-  const d = new Date(), MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-  const s = await salvaNuovo(base, { nome: 'Appunti del ' + d.getDate() + ' ' + MESI[d.getMonth()], cartella: L.vista === 'cartella' ? L.cartella : null, origine: 'vuoto', stile: spec, sfondi: [spec] });
+  const d = new Date();
+  const s = await salvaNuovo(base, { nome: (INGLESE ? 'Notes, ' : 'Appunti del ') + d.getDate() + ' ' + MESI[d.getMonth()], cartella: L.vista === 'cartella' ? L.cartella : null, origine: 'vuoto', stile: spec, sfondi: [spec] });
   if (!s) return;
   L.apriInScrittura = s.id;
   vai('#doc-' + s.id);
@@ -254,7 +254,7 @@ export async function apriProva() {
     const r = await fetch('esempi/prova.pdf');
     if (!r.ok) throw new Error('rete');
     const b = await r.blob();
-    const [s] = await importa([new File([b], 'Documento di prova.pdf', { type: 'application/pdf' })], { cartella: null });
+    const [s] = await importa([new File([b], INGLESE ? 'Sample document.pdf' : 'Documento di prova.pdf', { type: 'application/pdf' })], { cartella: null });
     if (s) vai('#doc-' + s.id);
   } catch { avviso('Il documento di prova non è disponibile in questo momento.'); }
 }
@@ -334,7 +334,7 @@ export function esploraCartelle({ titolo = 'Sposta in una cartella', escludi = n
         qui ? bottoneIcona('indietro', 'Cartella superiore', () => { qui = cartellaViva(qui)?.genitore || null; disegna(); }) : el('span.esplora-radice', null, icona('documenti')),
         el('span.esplora-percorso', { testo: ['Tutti i documenti', ...perc.map(c => c.nome)].join(' / ') }));
       const lista = el('div.esplora-lista', { role: 'list' }, figlie.map(c => el('button.esplora-voce', { type: 'button', role: 'listitem', disabled: escludi.has(c.id), onclick: () => { qui = c.id; disegna(); } },
-        el('span.icona-cartella', { style: { background: colore(c.colore).tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }),
+        el('span.icona-cartella', { style: { background: colore(c.colore).tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }),
         el('span.mono', { testo: String(docsIn(c.id).length) }), icona('avanti'))));
       if (!figlie.length) lista.append(el('p.esplora-vuoto', { testo: 'Nessuna sottocartella.' }));
       lista.append(el('button.esplora-voce.nuova', { type: 'button', onclick: async () => { const c = await nuovaCartella(qui); if (c) { qui = c.id; disegna(); } } },
@@ -364,7 +364,7 @@ export async function preferito(s) { s.preferito = !s.preferito; await salvaSche
 export async function duplica(s) {
   const base = await leggi('basi', s.id), segni = await segniDi(s.id), mini = await leggi('miniature', s.id);
   const idd = nuovoId(), ora = Date.now();
-  const n = { ...s, id: idd, nome: s.nome + ' (copia)', creato: ora, modificato: ora, aperto: ora, pagina: 1, preferito: false, eliminato: null, rimosso: null };
+  const n = { ...s, id: idd, nome: s.nome + (INGLESE ? ' (copy)' : ' (copia)'), creato: ora, modificato: ora, aperto: ora, pagina: 1, preferito: false, eliminato: null, rimosso: null };
   const op = [{ archivio: 'documenti', valore: n }, { archivio: 'basi', valore: base, chiave: idd }];
   if (mini) op.push({ archivio: 'miniature', valore: mini, chiave: idd });
   for (const x of segni) op.push({ archivio: 'segni', valore: { ...x, doc: idd, chiave: idd + ':' + x.id } });
@@ -499,7 +499,7 @@ function seguiSelezione() {
 }
 async function unisciSelezione() {
   const { docs } = elementiScelti(); if (docs.length < 2) return;
-  const sc = await ordinaElementi(docs.map(d => ({ doc: d, nome: d.nome, sotto: (d.pagine ?? '-') + ' pag.', pagine: d.pagine || 0 })), { titolo: 'Unisci ' + docs.length + ' documenti', soloUnisci: true, nome: docs[0].nome + ' e altri', ok: 'Unisci' });
+  const sc = await ordinaElementi(docs.map(d => ({ doc: d, nome: d.nome, sotto: (d.pagine ?? '-') + ' pag.', pagine: d.pagine || 0 })), { titolo: 'Unisci ' + docs.length + ' documenti', soloUnisci: true, nome: docs[0].nome + (INGLESE ? ' and more' : ' e altri'), ok: 'Unisci' });
   if (!sc) return;
   const attesa = avviso('Unisco ' + sc.voci.length + ' documenti', { durata: 120000 });
   try {
@@ -685,7 +685,7 @@ function segnoScelto(k) { return L.sel.has(k) ? el('span.spunta', { 'aria-hidden
 function schedaGriglia(d, conCartella) {
   const k = chiaveDoc(d); L.ordine.push(k);
   const apri = el('button.apri', { type: 'button', onclick: e => clicElemento(e, k, () => apriDoc(d)), 'aria-label': d.nome + (d.eliminato ? ', nel cestino' : ''), 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null },
-    boxMiniatura(d), el('span.nome', { testo: d.nome }), rigaMeta(d, conCartella));
+    boxMiniatura(d), el('span.nome', { testo: d.nome, translate: 'no' }), rigaMeta(d, conCartella));
   const puntini = L.modoSel ? null : bottoneIcona('puntini', 'Azioni per ' + d.nome, e => menuDocumento(d, e.currentTarget), 'bi puntini');
   const s = el('div.scheda' + (L.sel.has(k) ? '.scelto' : ''), null, apri, segnoScelto(k), puntini);
   premiEScegli(apri, k);
@@ -694,7 +694,7 @@ function schedaGriglia(d, conCartella) {
 }
 function rigaElenco(d, conCartella) {
   const k = chiaveDoc(d); L.ordine.push(k);
-  const apri = el('button.apri', { type: 'button', onclick: e => clicElemento(e, k, () => apriDoc(d)), 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null }, boxMiniatura(d), el('span.testi', null, el('span.nome', { testo: d.nome }), rigaMeta(d, conCartella)));
+  const apri = el('button.apri', { type: 'button', onclick: e => clicElemento(e, k, () => apriDoc(d)), 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null }, boxMiniatura(d), el('span.testi', null, el('span.nome', { testo: d.nome, translate: 'no' }), rigaMeta(d, conCartella)));
   const puntini = L.modoSel ? null : bottoneIcona('puntini', 'Azioni per ' + d.nome, e => menuDocumento(d, e.currentTarget));
   premiEScegli(apri, k);
   const r = el('div.riga-doc' + (L.sel.has(k) ? '.scelto' : ''), null, segnoScelto(k), apri, puntini);
@@ -731,7 +731,7 @@ function pannello() {
     for (const c of figlieDi(idc)) {
       const t = colore(c.colore);
       const b = el('button.voce', { type: 'button', 'aria-current': L.vista === 'cartella' && L.cartella === c.id ? 'page' : null, style: { paddingLeft: (14 + Math.min(livello, 4) * 16) + 'px' }, onclick: () => vai('#cartella-' + c.id) },
-        el('span.ico-pannello', { style: { color: t.colore } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }), el('span.conta', { testo: String(docsIn(c.id).length) }));
+        el('span.ico-pannello', { style: { color: t.colore } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.conta', { testo: String(docsIn(c.id).length) }));
       pressioneLunga(b, () => menuCartella(c, b));
       bersaglio(b, c.id);
       p.append(b); giro(c.id, livello + 1);
@@ -821,7 +821,7 @@ export function mostraLibreria() {
         const t = colore(c.colore);
         const k = chiaveCartella(c); L.ordine.push(k);
         const b = el('button.riga-cartella' + (L.sel.has(k) ? '.scelto' : ''), { type: 'button', style: { paddingLeft: (4 + Math.min(livello, 4) * 20) + 'px' }, 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null, onclick: e => clicElemento(e, k, () => vai('#cartella-' + c.id)) },
-          segnoScelto(k), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }), el('span.mono', { testo: String(docsIn(c.id).length) }));
+          segnoScelto(k), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.mono', { testo: String(docsIn(c.id).length) }));
         premiEScegli(b, k); bersaglio(b, c.id); lista.append(b); giro(c.id, livello + 1); } };
       giro(null, 0);
       lista.append(el('button.riga-cartella', { type: 'button', onclick: () => nuovaCartella(null) }, el('span.icona-cartella', { style: { background: 'var(--carta)' } }, icona('nuovaCartella')), el('span.etichetta', { testo: 'Nuova cartella' })));

@@ -1,9 +1,38 @@
 // Sfondi e modelli dei fogli (2.3), puro: niente DOM, niente archivio.
 // Uno sfondo è un oggetto "spec"; lo stesso spec diventa il disegno nel PDF (flusso) e l'anteprima sullo schermo (disegna).
 // spec: { motivo, passo (mm), colore, spessore (punti), carta, margine, testata (mm), data, colonne, cornell, caselle, agenda, titolo }
+import { t } from './22-lingua.js';
 export const MM = 72 / 25.4;
-export const FORMATI = { A4: [595.28, 841.89], A4o: [841.89, 595.28], A5: [419.53, 595.28], Letter: [612, 792], Quadrato: [595.28, 595.28] };
+export const FORMATI = { A4: [595.28, 841.89], A4o: [841.89, 595.28], A5: [419.53, 595.28], A5o: [595.28, 419.53], A3: [841.89, 1190.55], A3o: [1190.55, 841.89],
+  Letter: [612, 792], Lettero: [792, 612], Quadrato: [595.28, 595.28] };
 export const NOMI_FORMATI = [['A4', 'A4 verticale'], ['A4o', 'A4 orizzontale'], ['A5', 'A5'], ['Letter', 'Lettera'], ['Quadrato', 'Quadrato']];
+// 2.4: A3, orientamento per ogni formato e misure personalizzate, scritte come "mm:210x297" (larghezza x altezza in millimetri)
+export const TAGLIE = [['A5', 'A5'], ['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Lettera'], ['Quadrato', 'Quadrato'], ['mm', 'Personalizzato']];
+export const MISURA_MIN = 50;
+export const MISURA_MAX = 1000;
+export function formatoPersonale(w, h) { return 'mm:' + Math.round(w) + 'x' + Math.round(h); }
+export function leggiFormato(f) {   // -> { taglia, verso, w, h } con w e h in millimetri
+  const m = /^mm:(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(String(f || ''));
+  if (m) { const w = +m[1], h = +m[2]; return { taglia: 'mm', verso: w > h ? 'o' : 'v', w, h }; }
+  const k = FORMATI[f] ? f : 'A4', o = k.endsWith('o') && k !== 'Quadrato', base = o ? k.slice(0, -1) : k, [pw, ph] = FORMATI[k];
+  return { taglia: base, verso: o ? 'o' : 'v', w: pw / MM, h: ph / MM };
+}
+export function componiFormato(taglia, verso, w, h) {
+  if (taglia === 'mm') return formatoPersonale(w, h);
+  if (taglia === 'Quadrato') return 'Quadrato';
+  return verso === 'o' ? taglia + 'o' : taglia;
+}
+export function misuraFormato(f) {   // in punti PDF
+  const m = /^mm:(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(String(f || ''));
+  if (m) { const w = Math.min(MISURA_MAX, Math.max(MISURA_MIN, +m[1])), h = Math.min(MISURA_MAX, Math.max(MISURA_MIN, +m[2])); return [Math.round(w * MM * 100) / 100, Math.round(h * MM * 100) / 100]; }
+  return FORMATI[f] || FORMATI.A4;
+}
+export function nomeFormato(f) {
+  const x = leggiFormato(f);
+  if (x.taglia === 'mm') return t(String(Math.round(x.w)) + ' x ' + Math.round(x.h) + ' mm');
+  if (x.taglia === 'Quadrato') return t('Quadrato');
+  return t(x.taglia === 'Letter' ? 'Lettera' : x.taglia) + ' ' + t(x.verso === 'o' ? 'orizzontale' : 'verticale');
+}
 export const MOTIVI = [['bianco', 'Vuoto'], ['puntini', 'Puntini'], ['righe', 'Righe'], ['quadretti', 'Quadretti'], ['isometrico', 'Isometrico'], ['pentagramma', 'Pentagramma']];
 export const COLORI_SFONDO = [['#C9D1D3', 'Grigio'], ['#A9C4DE', 'Azzurro'], ['#E3B5AE', 'Rosa'], ['#B8D8CB', 'Verde'], ['#E6CF9E', 'Sabbia'], ['#5F7280', 'Ardesia']];
 export const CARTE = [['#FFFFFF', 'Bianca'], ['#FBF6EA', 'Avorio'], ['#F3F6F7', 'Perla'], ['#22303B', 'Lavagna']];
@@ -143,7 +172,7 @@ export function flusso(spec, L, A) {
     const perColore = new Map(); for (const p of f.punti) { if (!perColore.has(p[3])) perColore.set(p[3], []); perColore.get(p[3]).push(p); }
     for (const [col, lista] of perColore) { c += `${rgbPdf(col)} RG ${n2(lista[0][2] * 2)} w 1 J\n`; for (const [x, y] of lista) c += `${n2(x)} ${Y(y)} m ${n2(x)} ${Y(y)} l\n`; c += 'S\n'; }
   }
-  for (const [x, y, corpo, t, col] of f.testi) c += `BT ${rgbPdf(col)} rg /F1 ${n2(corpo)} Tf ${n2(x)} ${Y(y)} Td (${testoPdf(t)}) Tj ET\n`;
+  for (const [x, y, corpo, tx, col] of f.testi) c += `BT ${rgbPdf(col)} rg /F1 ${n2(corpo)} Tf ${n2(x)} ${Y(y)} Td (${testoPdf(t(tx))}) Tj ET\n`;
   return { flusso: c, testi: f.testi.length > 0 };
 }
 
@@ -156,6 +185,6 @@ export function disegna(ctx, spec, L, A, k = 1) {
   for (const [x0, y0, x1, y1, w, col] of f.linee) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(w, 0.6 / k); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
   for (const [x, y, w, h, lw, col] of f.rett) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(lw, 0.6 / k); ctx.strokeRect(x, y, w, h); }
   for (const [x, y, r, col] of f.punti) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, Math.max(r, 0.7 / k), 0, Math.PI * 2); ctx.fill(); }
-  for (const [x, y, corpo, t, col] of f.testi) { ctx.fillStyle = col; ctx.font = corpo + 'px Helvetica, Arial, sans-serif'; ctx.fillText(t, x, y); }
+  for (const [x, y, corpo, tx, col] of f.testi) { ctx.fillStyle = col; ctx.font = corpo + 'px Helvetica, Arial, sans-serif'; ctx.fillText(t(tx), x, y); }
   ctx.restore();
 }

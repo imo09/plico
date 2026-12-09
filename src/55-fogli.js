@@ -2,7 +2,7 @@
 // modelli personali riutilizzabili, nuovo documento vuoto. Il disegno vero sta in 38-sfondi.js; qui solo l'interfaccia.
 import { el, emetti, ascolta, numero, id as nuovoId } from './20-base.js';
 import { icona, foglio, avviso, segmenti, interruttore, chiedi, conferma } from './25-interfaccia.js';
-import { MODELLI, MOTIVI, COLORI_SFONDO, CARTE, FORMATI, NOMI_FORMATI, sfondoDi, disegna, nomeSfondo } from './38-sfondi.js';
+import { MODELLI, MOTIVI, COLORI_SFONDO, CARTE, TAGLIE, MISURA_MIN, MISURA_MAX, leggiFormato, componiFormato, misuraFormato, sfondoDi, disegna, nomeSfondo } from './38-sfondi.js';
 import { L, impostaL, nuovoVuoto } from './50-libreria.js';
 
 export const modelliUtente = () => (L.imp.modelli || []).filter(m => m && m.id);
@@ -12,7 +12,7 @@ const pulisci = s => { const o = sfondoDi(s); delete o.predefinito; return o; };
 
 // piccola tela con l'anteprima del foglio
 export function anteprima(spec, larghezza = 72, formato = 'A4', classe = 'anteprima-foglio') {
-  const [L_, A_] = FORMATI[formato] || FORMATI.A4, d = Math.min(2, devicePixelRatio || 1), k = larghezza / L_;
+  const [L_, A_] = misuraFormato(formato), d = Math.min(2, devicePixelRatio || 1), k = larghezza / L_;
   const c = el('canvas.' + classe, { 'aria-hidden': 'true', width: Math.round(larghezza * d), height: Math.round(A_ * k * d), style: { width: larghezza + 'px', height: Math.round(A_ * k) + 'px' } });
   disegna(c.getContext('2d'), spec, L_, A_, k * d);
   return c;
@@ -61,10 +61,24 @@ export function scegliSfondo({ titolo = 'Sfondo del foglio', sotto, attuale, for
         fila('Colonna Cornell', interruttore(!!spec.cornell, 'Colonna Cornell', v => cambia('cornell', v))));
     };
     const aggiorna = () => { ridisegnaAnteprima(); disegnaTessere(); disegnaControlli(); };
+    // 2.4: formato in tre parti: taglia (A5, A4, A3, Lettera, Quadrato, Personalizzato), orientamento, misure in millimetri
+    function sceltaFormato() {
+      const f = leggiFormato(formato), stato = { taglia: f.taglia, verso: f.verso, w: Math.round(f.w), h: Math.round(f.h) };
+      const scatola = el('div.scelta-formato');
+      const componi = () => { formato = componiFormato(stato.taglia, stato.verso, stato.w, stato.h); ridisegnaAnteprima(); };
+      const misura = (chiave, etichetta) => el('input.campo', { type: 'number', inputmode: 'numeric', min: MISURA_MIN, max: MISURA_MAX, step: 1, value: stato[chiave], 'aria-label': etichetta,
+        oninput: e => { const v = +e.target.value; if (v >= MISURA_MIN && v <= MISURA_MAX) { stato[chiave] = v; componi(); } } });
+      const disegnaF = () => scatola.replaceChildren(...[
+        fila('Formato', segmenti(TAGLIE, stato.taglia, 'Formato', v => { stato.taglia = v; componi(); disegnaF(); })),
+        stato.taglia === 'Quadrato' || stato.taglia === 'mm' ? null : fila('Orientamento', segmenti([['v', 'Verticale'], ['o', 'Orizzontale']], stato.verso, 'Orientamento', v => { stato.verso = v; componi(); })),
+        stato.taglia === 'mm' ? fila('Misure da 50 a 1000 mm', el('span.misure-formato', null, misura('w', 'Larghezza in millimetri'), el('span', { testo: 'x' }), misura('h', 'Altezza in millimetri'), el('small', { testo: 'mm' }))) : null].filter(Boolean));
+      disegnaF();
+      return scatola;
+    }
     const apri = el('button.btn.piccolo.personalizza', { type: 'button', onclick: () => { aperta = !aperta; apri.setAttribute('aria-expanded', String(aperta)); disegnaControlli(); } }, icona('ingranaggio'), 'Personalizza');
     apri.setAttribute('aria-expanded', String(aperta));
     const extra = el('div.extra-sfondo', null,
-      conFormato ? fila('Formato', segmenti(NOMI_FORMATI, formato, 'Formato', v => { formato = v; ridisegnaAnteprima(); })) : null,
+      conFormato ? sceltaFormato() : null,
       conQuante ? fila('Quante pagine', segmenti([[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']], quante, 'Quante pagine', v => { quante = v; })) : null,
       conAmbito ? fila('Applica a', segmenti([['pagina', 'Questa pagina'], ['tutto', 'Tutto il documento']], ambito, 'Applica a', v => { ambito = v; })) : null);
     corpo.append(el('div.testa-sfondo', null, grande, el('div.lato-sfondo', null, extra, soloModello ? null : apri)), soloModello ? null : tessere, controlli);

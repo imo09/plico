@@ -1,4 +1,11 @@
-// Utilità comuni: DOM, formati italiani, id, eventi interni.
+// Utilità comuni: DOM, formati italiani e inglesi, id, eventi interni.
+// 2.4: lingua dell'interfaccia. Si legge una volta all'avvio (cambiarla ricarica l'app): 'it' o 'en'; senza scelta segue il browser.
+export const LINGUA = (() => {
+  try { const v = localStorage.getItem('plico-lingua'); if (v === 'it' || v === 'en') return v; } catch {}
+  return /^it\b/i.test(globalThis.navigator?.language || 'it') ? 'it' : 'en';
+})();
+export const INGLESE = LINGUA === 'en';
+const LOCALE = INGLESE ? 'en-GB' : 'it-IT';
 export const $ = (sel, radice = document) => radice.querySelector(sel);
 export const $$ = (sel, radice = document) => Array.from(radice.querySelectorAll(sel));
 export const MB = 1048576;
@@ -33,7 +40,7 @@ export const attendi = ms => new Promise(r => setTimeout(r, ms));
 
 const numIt = new Map();
 export function numero(n, decimali = 2) {
-  if (!numIt.has(decimali)) numIt.set(decimali, new Intl.NumberFormat('it-IT', { minimumFractionDigits: decimali, maximumFractionDigits: decimali }));
+  if (!numIt.has(decimali)) numIt.set(decimali, new Intl.NumberFormat(LOCALE, { minimumFractionDigits: decimali, maximumFractionDigits: decimali }));
   return numIt.get(decimali).format(n);
 }
 export function peso(byte) {
@@ -42,7 +49,7 @@ export function peso(byte) {
   if (byte >= MB) return numero(byte / MB) + ' MB';
   return numero(byte / 1024) + ' KB';
 }
-const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+export const MESI = INGLESE ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 const due = v => String(v).padStart(2, '0');
 export function oraBreve(ms) { const d = new Date(ms); return due(d.getHours()) + ':' + due(d.getMinutes()); }
 export function data(ms) {   // "Oggi 09:41", "Ieri", "12 nov", "12 nov 2025"
@@ -50,8 +57,8 @@ export function data(ms) {   // "Oggi 09:41", "Ieri", "12 nov", "12 nov 2025"
   const d = new Date(ms), o = new Date();
   const g = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((g(o) - g(d)) / GIORNO);
-  if (diff === 0) return 'Oggi ' + oraBreve(ms);
-  if (diff === 1) return 'Ieri';
+  if (diff === 0) return (INGLESE ? 'Today ' : 'Oggi ') + oraBreve(ms);
+  if (diff === 1) return INGLESE ? 'Yesterday' : 'Ieri';
   return d.getDate() + ' ' + MESI[d.getMonth()] + (d.getFullYear() !== o.getFullYear() ? ' ' + d.getFullYear() : '');
 }
 export function dataFile(ms = Date.now()) { const d = new Date(ms); return d.getFullYear() + '-' + due(d.getMonth() + 1) + '-' + due(d.getDate()); }
@@ -61,8 +68,8 @@ export function nomePulito(nome) {   // nome sicuro per un file, su ogni sistema
   s = s.replace(/[. ]+$/, '').slice(0, 80).trim();
   return s || 'documento';
 }
-export function nomeSenzaPdf(nome) { return String(nome || '').replace(/\.pdf$/i, '').trim() || 'Documento'; }
-export const confronto = new Intl.Collator('it', { sensitivity: 'base', numeric: true }).compare;
+export function nomeSenzaPdf(nome) { return String(nome || '').replace(/\.pdf$/i, '').trim() || (INGLESE ? 'Document' : 'Documento'); }
+export const confronto = new Intl.Collator(INGLESE ? 'en' : 'it', { sensitivity: 'base', numeric: true }).compare;
 
 const bus = new EventTarget();
 export function emetti(nome, dati) { bus.dispatchEvent(new CustomEvent(nome, { detail: dati })); }

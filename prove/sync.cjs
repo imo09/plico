@@ -48,7 +48,7 @@ const esiti = []; let falliti = 0;
 async function prova(nome, f) { try { await f(); esiti.push('ok   ' + nome); } catch (e) { falliti++; esiti.push('NO   ' + nome + ': ' + String(e.stack || e).split('\n').slice(0, 2).join(' | ')); } }
 const vero = (c, m) => { if (!c) throw new Error(m); };
 async function dispositivo(browser, nome) {
-  const c = await browser.newContext({ viewport: { width: 1333, height: 800 } });
+  const c = await browser.newContext({ viewport: { width: 1333, height: 800 }, locale: 'it-IT' });
   await c.route('https://api.dropboxapi.com/**', dropbox);
   await c.route('https://content.dropboxapi.com/**', dropbox);
   await c.route('https://www.dropbox.com/oauth2/authorize**', r => { const u = new URL(r.request().url()); r.fulfill({ status: 302, headers: { Location: u.searchParams.get('redirect_uri') + '?code=codice&state=' + u.searchParams.get('state') } }); });

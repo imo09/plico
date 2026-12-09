@@ -43,7 +43,7 @@ function scrivi(file, mb) {   // pagine A4 con un'immagine RGB di circa 1 MB cia
   console.log(`PDF di prova: ${(peso / 1048576).toFixed(2).replace('.', ',')} MB, ${pagine} pagine`);
   await new Promise(r => server.listen(PORTA, r));
   const browser = await chromium.launch();
-  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, locale: 'it-IT' });
   const p = await c.newPage(); const errori = [];
   p.on('pageerror', e => errori.push(e.message)); p.on('console', m => { if (m.type() === 'error') errori.push(m.text()); });
   const sec = ms => (ms / 1000).toFixed(2).replace('.', ',') + ' s';

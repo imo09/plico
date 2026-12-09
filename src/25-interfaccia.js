@@ -304,10 +304,10 @@ export function interruttore(acceso, etichetta, cambia) {
 }
 export function segmenti(opzioni, attuale, etichetta, cambia) {
   const g = el('div.segmenti', { role: 'radiogroup', 'aria-label': etichetta });
-  for (const [v, t] of opzioni) g.append(el('button', { type: 'button', role: 'radio', 'aria-checked': String(v === attuale), testo: t, onclick: () => {
-    for (const b of g.children) b.setAttribute('aria-checked', String(b.textContent === t));
+  for (const [v, t] of opzioni) { const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(v === attuale), testo: t, onclick: () => {
+    for (const x of g.children) x.setAttribute('aria-checked', String(x === b));   // 2.4: confronto sul pulsante, non sul testo (che in inglese cambia)
     cambia(v);
-  } }));
+  } }); g.append(b); }
   return g;
 }
 export function errorePerUtente(e) {
