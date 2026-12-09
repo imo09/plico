@@ -259,7 +259,7 @@ button { cursor: pointer; }
 .testa-doc .salvataggio { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--testo-2); }
 .testa-doc .salvataggio .ic { width: 14px; height: 14px; }
 .indicatore { border: 0; height: 36px; padding: 0 12px; flex: none; border-radius: 999px; background: var(--fondo); font-family: var(--f-mono); font-size: 13px; color: var(--testo); font-variant-numeric: tabular-nums; }
-.visore { position: absolute; inset: 0; overflow: auto; background: var(--piano); }
+.visore { position: absolute; inset: 0; overflow: auto; background: var(--piano); overscroll-behavior: contain; contain: strict; }
 .zona { flex: 1; min-height: 0; position: relative; }
 .visore .pdfViewer { padding: 16px 0 140px; }
 .visore .pdfViewer .page { margin: 12px auto; border: 0; box-shadow: 0 1px 4px rgba(14,29,42,.18); }
@@ -308,10 +308,19 @@ button { cursor: pointer; }
   .visore .pdfViewer { padding: 12px 0 calc(140px + var(--area-giu)); }
   .visore .pdfViewer .page { margin: 8px auto; }
   .scrivi { top: auto; right: 16px; bottom: calc(20px + var(--area-giu)); }
-  .barra-strumenti, .barra-strumenti.sinistra { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: calc(64px + var(--area-giu)); padding: 0 6px var(--area-giu); border-radius: 0; border-top: 1px solid var(--linea); box-shadow: none; flex-direction: row; justify-content: space-between; gap: 2px; overflow-x: auto; overflow-y: hidden; max-height: none; }
-  .barra-strumenti .sep { width: 1px; height: 28px; margin: 0; }
+  .barra-strumenti.basso, .barra-strumenti.alto { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-width: none; height: calc(64px + var(--area-giu)); padding: 0 6px var(--area-giu); border-radius: 0; border-top: 1px solid var(--linea); box-shadow: none; flex-direction: row; justify-content: space-between; gap: 2px; overflow-x: auto; overflow-y: hidden; max-height: none; }
+  .barra-strumenti.alto { top: 0; bottom: auto; height: 64px; padding: 0 6px; border-top: 0; border-bottom: 1px solid var(--linea); }
+  .documento.intero .barra-strumenti.alto { height: calc(64px + var(--area-su)); padding-top: var(--area-su); }
+  .barra-strumenti.destra, .barra-strumenti.sinistra { top: 0; bottom: 0; right: 0; left: auto; width: 60px; max-height: none; padding: 6px 0 calc(6px + var(--area-giu)); border-radius: 0; box-shadow: none; border-left: 1px solid var(--linea); gap: 2px; }
+  .barra-strumenti.sinistra { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--linea); }
+  .barra-strumenti.orizzontale .sep { width: 1px; height: 28px; margin: 0; }
+  .zona[data-barra="alto"] .visore .pdfViewer { padding-top: 76px; }
+  .zona[data-barra="basso"] .visore .pdfViewer, .zona:not([data-barra]) .visore .pdfViewer { padding-bottom: calc(140px + var(--area-giu)); }
   .strumento { width: 44px; height: 44px; }
-  .opzioni, .opzioni.sinistra { left: 0; right: 0; top: auto; bottom: calc(64px + var(--area-giu)); width: auto; border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(14,29,42,.16); }
+  .opzioni, .opzioni.sinistra, .opzioni.destra, .opzioni.alto, .opzioni.basso { left: 0; right: 0; top: auto; bottom: calc(64px + var(--area-giu)); width: auto; border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(14,29,42,.16); }
+  .opzioni.alto { top: 64px; bottom: auto; border-radius: 0 0 24px 24px; box-shadow: 0 8px 30px rgba(14,29,42,.16); max-height: calc(100% - 80px); }
+  .opzioni.destra { bottom: 0; right: 60px; padding-bottom: calc(16px + var(--area-giu)); }
+  .opzioni.sinistra { bottom: 0; left: 60px; padding-bottom: calc(16px + var(--area-giu)); }
   .barra-cerca { top: 8px; }
 }
 
@@ -535,6 +544,69 @@ button { cursor: pointer; }
 .inserisci .fila-sfondo { justify-content: space-between; }
 .inserisci .segmenti { flex: 0 1 auto; flex-wrap: wrap; }
 
+/* ---------- 2.4 ---------- */
+/* barra degli strumenti sui quattro lati, trascinabile */
+.barra-strumenti { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (min-width: 720px) {
+  .barra-strumenti.alto, .barra-strumenti.basso { top: 16px; right: auto; bottom: auto; left: 50%; transform: translateX(-50%); width: auto; height: auto; max-width: calc(100% - 32px); max-height: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .barra-strumenti.basso { top: auto; bottom: 16px; }
+  .barra-strumenti.orizzontale .sep { width: 1px; height: 32px; margin: 0 2px; }
+  .barra-strumenti.orizzontale .strumento.colore { height: 48px; width: 40px; }
+  .opzioni.alto, .opzioni.basso { right: auto; }
+}
+.barra-strumenti.in-volo { left: 0; top: 0; right: auto !important; bottom: auto !important; transform: none !important; width: auto; height: auto; max-width: none; max-height: none; padding: 8px; border: 0; border-radius: 22px; z-index: 9; opacity: .94; box-shadow: 0 18px 44px rgba(14,29,42,.30), 0 2px 6px rgba(14,29,42,.16); cursor: grabbing; transition: none; overflow: hidden; }
+.barra-strumenti.in-volo .strumento { pointer-events: none; }
+.approdo { position: absolute; z-index: 4; pointer-events: none; border: 2px dashed var(--accento); background: color-mix(in srgb, var(--accento-tenue) 70%, transparent); border-radius: 22px; }
+.approdo.destra { top: 10px; bottom: 10px; right: 10px; width: 80px; }
+.approdo.sinistra { top: 10px; bottom: 10px; left: 10px; width: 80px; }
+.approdo.alto { left: 10px; right: 10px; top: 10px; height: 80px; }
+.approdo.basso { left: 10px; right: 10px; bottom: 10px; height: 80px; }
+.zona[data-barra="alto"] .barra-cerca { top: 96px; }
+.documento.intero .zona[data-barra="sinistra"] .esci-intero, .documento.intero .zona[data-barra="sinistra"] .indicatore-intero { left: auto; right: 10px; }
+.documento.intero .zona[data-barra="sinistra"] .indicatore-intero { right: 62px; }
+.documento.intero .zona[data-barra="alto"] .esci-intero, .documento.intero .zona[data-barra="alto"] .indicatore-intero { top: auto; bottom: calc(10px + var(--area-giu)); }
+@media (min-width: 720px) and (max-height: 900px) { .barra-strumenti.alto, .barra-strumenti.basso { width: auto; } .barra-strumenti.orizzontale .strumento.colore { height: 44px; width: 36px; } }
+@media (max-width: 719.98px) {
+  .approdo.destra, .approdo.sinistra { width: 60px; top: 0; bottom: 0; }
+  .approdo.destra { right: 0; } .approdo.sinistra { left: 0; }
+  .approdo.alto, .approdo.basso { height: 64px; left: 0; right: 0; }
+  .approdo.alto { top: 0; } .approdo.basso { bottom: 0; }
+  .barra-strumenti.destra .sep, .barra-strumenti.sinistra .sep { width: 32px; height: 1px; }
+}
+
+/* barra delle pagine */
+.indicatore[aria-expanded="true"] { background: var(--accento-tenue); box-shadow: inset 0 0 0 1.5px var(--accento); }
+.barra-scorri { position: absolute; z-index: 8; top: 10px; left: 50%; transform: translateX(-50%); width: min(760px, calc(100% - 20px)); display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 20px; background: var(--rialzo); box-shadow: 0 14px 34px rgba(14,29,42,.18), 0 1px 3px rgba(14,29,42,.10); }
+.documento.intero .barra-scorri { top: calc(10px + var(--area-su)); }
+.scorri-numero { font-family: var(--f-mono); font-size: 13px; color: var(--testo-2); min-width: 64px; white-space: nowrap; }
+.binario { position: relative; flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; touch-action: none; cursor: pointer; outline: none; border-radius: 12px; }
+.binario:focus-visible { box-shadow: 0 0 0 2px var(--accento); }
+.fila-pagine { position: relative; flex: 1; height: 22px; display: flex; gap: 1px; align-items: stretch; }
+.fila-pagine.fitta { border-radius: 6px; background: repeating-linear-gradient(90deg, var(--linea) 0 1px, var(--sopra) 1px 6px); }
+.tacca { flex: 1; min-width: 1px; border-radius: 2px; background: var(--sopra); box-shadow: inset 0 0 0 1px var(--linea-tenue); position: relative; }
+.tacca.segnata::after, .punto-segni { content: ''; position: absolute; left: 50%; bottom: -7px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accento); }
+.tacca.qui { background: var(--accento-tenue); box-shadow: inset 0 0 0 1.5px var(--accento); }
+.cursore-pagine { position: absolute; top: 50%; width: 6px; height: 34px; margin: -17px 0 0 -3px; border-radius: 3px; background: var(--accento); box-shadow: 0 1px 4px rgba(14,29,42,.3); pointer-events: none; }
+.binario.attivo .cursore-pagine { width: 8px; margin-left: -4px; }
+.bolla-pagina { position: absolute; top: 52px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 12px; background: var(--rialzo); box-shadow: var(--ombra); pointer-events: none; z-index: 1; }
+.bolla-pagina[hidden] { display: none; }
+.bolla-anteprima { min-width: 84px; min-height: 60px; display: grid; place-items: center; }
+.bolla-anteprima canvas { display: block; border-radius: 3px; box-shadow: 0 1px 3px rgba(14,29,42,.25); background: #fff; }
+.bolla-numero { font-family: var(--f-mono); font-size: 12px; color: var(--testo-2); white-space: nowrap; }
+.indicatore-intero { position: absolute; z-index: 7; top: calc(10px + var(--area-su)); left: 62px; height: 44px; min-width: 64px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--rialzo); color: var(--testo); box-shadow: var(--ombra); font-family: var(--f-mono); font-size: 13px; opacity: .55; transition: opacity .15s; }
+.indicatore-intero:hover, .indicatore-intero:focus-visible, .indicatore-intero[aria-expanded="true"] { opacity: 1; }
+.indicatore-intero[hidden] { display: none; }
+@media (max-width: 719.98px) { .scorri-numero { min-width: 0; } .barra-scorri .bi:first-of-type { display: none; } }
+
+/* schermo intero: niente fondo nero nel passaggio */
+html:fullscreen, html:fullscreen body { background: var(--piano); }
+::backdrop { background: #DDE3E2; }
+
+/* formato personalizzato */
+.misure-formato { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.misure-formato .campo { width: 92px; min-height: 38px; padding: 0 10px; font-size: 14px; }
+.misure-formato small { color: var(--testo-2); font-size: 12.5px; }
+
 </style>
 <script>
 /* tema e avvio prima del primo disegno, per non avere lampi */
@@ -549,7 +621,7 @@ button { cursor: pointer; }
 <div id="avvio" aria-hidden="true">
   <svg viewBox="0 0 64 64" width="104" height="104"><rect class="foglio-dietro" x="13" y="14" width="30" height="40" rx="3" fill="#5F7280" transform="rotate(-11 28 34)"/><g class="foglio-davanti" transform="rotate(3 33 32)"><path d="M20 11.5h20.5l8 8V51a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V14.5a3 3 0 0 1 3-3z" fill="#E9EDEC"/><path d="M40.5 11.5v5a3 3 0 0 0 3 3h5z" fill="#BFCACE"/><path d="M22 27.5h21M22 32.5h21M22 37.5h14" stroke="#CBD4D7" stroke-width="1.3" stroke-linecap="round"/></g><path class="segno" d="M8.5 42c7-2.4 14 1.1 21.5-.4 5.8-1.2 11-5.6 9.4-9-1.6-3.4-7.6-1.1-6.2 3.6 1.6 5.2 10.6 6.2 21.8 1.6" fill="none" stroke="#C99A4E" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <span class="nome-app">plico</span>
-  <div class="piede-avvio"><small>by <b>nautargo</b></small><small class="versione-avvio">versione 2.3.0</small></div>
+  <div class="piede-avvio"><small>by <b>nautargo</b></small><small class="versione-avvio">versione 2.4.0</small></div>
 </div>
 <script>
 /* splash: 1,10 s, non blocca i tocchi; spenta nelle impostazioni, con meno movimento o ricaricando nella stessa sessione */
@@ -566,7 +638,14 @@ const __m = {};
 
 // ---- 20-base.js ----
 __m["20-base.js"] = await (async () => {
-// Utilità comuni: DOM, formati italiani, id, eventi interni.
+// Utilità comuni: DOM, formati italiani e inglesi, id, eventi interni.
+// 2.4: lingua dell'interfaccia. Si legge una volta all'avvio (cambiarla ricarica l'app): 'it' o 'en'; senza scelta segue il browser.
+const LINGUA = (() => {
+  try { const v = localStorage.getItem('plico-lingua'); if (v === 'it' || v === 'en') return v; } catch {}
+  return /^it\b/i.test(globalThis.navigator?.language || 'it') ? 'it' : 'en';
+})();
+const INGLESE = LINGUA === 'en';
+const LOCALE = INGLESE ? 'en-GB' : 'it-IT';
 const $ = (sel, radice = document) => radice.querySelector(sel);
 const $$ = (sel, radice = document) => Array.from(radice.querySelectorAll(sel));
 const MB = 1048576;
@@ -601,7 +680,7 @@ const attendi = ms => new Promise(r => setTimeout(r, ms));
 
 const numIt = new Map();
 function numero(n, decimali = 2) {
-  if (!numIt.has(decimali)) numIt.set(decimali, new Intl.NumberFormat('it-IT', { minimumFractionDigits: decimali, maximumFractionDigits: decimali }));
+  if (!numIt.has(decimali)) numIt.set(decimali, new Intl.NumberFormat(LOCALE, { minimumFractionDigits: decimali, maximumFractionDigits: decimali }));
   return numIt.get(decimali).format(n);
 }
 function peso(byte) {
@@ -610,7 +689,7 @@ function peso(byte) {
   if (byte >= MB) return numero(byte / MB) + ' MB';
   return numero(byte / 1024) + ' KB';
 }
-const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const MESI = INGLESE ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 const due = v => String(v).padStart(2, '0');
 function oraBreve(ms) { const d = new Date(ms); return due(d.getHours()) + ':' + due(d.getMinutes()); }
 function data(ms) {   // "Oggi 09:41", "Ieri", "12 nov", "12 nov 2025"
@@ -618,8 +697,8 @@ function data(ms) {   // "Oggi 09:41", "Ieri", "12 nov", "12 nov 2025"
   const d = new Date(ms), o = new Date();
   const g = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((g(o) - g(d)) / GIORNO);
-  if (diff === 0) return 'Oggi ' + oraBreve(ms);
-  if (diff === 1) return 'Ieri';
+  if (diff === 0) return (INGLESE ? 'Today ' : 'Oggi ') + oraBreve(ms);
+  if (diff === 1) return INGLESE ? 'Yesterday' : 'Ieri';
   return d.getDate() + ' ' + MESI[d.getMonth()] + (d.getFullYear() !== o.getFullYear() ? ' ' + d.getFullYear() : '');
 }
 function dataFile(ms = Date.now()) { const d = new Date(ms); return d.getFullYear() + '-' + due(d.getMonth() + 1) + '-' + due(d.getDate()); }
@@ -629,8 +708,8 @@ function nomePulito(nome) {   // nome sicuro per un file, su ogni sistema
   s = s.replace(/[. ]+$/, '').slice(0, 80).trim();
   return s || 'documento';
 }
-function nomeSenzaPdf(nome) { return String(nome || '').replace(/\.pdf$/i, '').trim() || 'Documento'; }
-const confronto = new Intl.Collator('it', { sensitivity: 'base', numeric: true }).compare;
+function nomeSenzaPdf(nome) { return String(nome || '').replace(/\.pdf$/i, '').trim() || (INGLESE ? 'Document' : 'Documento'); }
+const confronto = new Intl.Collator(INGLESE ? 'en' : 'it', { sensitivity: 'base', numeric: true }).compare;
 
 const bus = new EventTarget();
 function emetti(nome, dati) { bus.dispatchEvent(new CustomEvent(nome, { detail: dati })); }
@@ -658,7 +737,329 @@ async function sha16(dati) {   // primi 16 caratteri esadecimali dello SHA-256
   return Array.from(h.subarray(0, 8), x => x.toString(16).padStart(2, '0')).join('');
 }
 
-return { $, $$, MB, PESO_MASSIMO, GIORNO, el, id, limita, attendi, numero, peso, oraBreve, data, dataFile, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, rimanda, stretta, menoMovimento, scarica, sha16 };
+return { LINGUA, INGLESE, $, $$, MB, PESO_MASSIMO, GIORNO, el, id, limita, attendi, numero, peso, MESI, oraBreve, data, dataFile, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, rimanda, stretta, menoMovimento, scarica, sha16 };
+})();
+
+// ---- 22-lingua.js ----
+__m["22-lingua.js"] = await (async () => {
+// Lingua (2.4): l'app è scritta in italiano; in inglese i testi si traducono mentre entrano nella pagina.
+// Un osservatore guarda i nodi di testo e gli attributi aria-label, title e placeholder: se il testo è nel dizionario, o
+// corrisponde a uno dei modelli con parti variabili, lo sostituisce. Le pagine del PDF e i testi scritti a mano non si toccano.
+// t(testo) serve dove il testo non passa dalla pagina (tele, PDF creati, nomi dei file).
+const { INGLESE } = __m["20-base.js"];
+
+const DIZ = {
+  // comuni
+  'Finestra': 'Window', 'Elimina': 'Delete', 'Annulla': 'Cancel', 'Fatto': 'Done', 'Apri': 'Open', 'Chiudi': 'Close', 'Salva': 'Save',
+  'Crea': 'Create', 'Aggiungi': 'Add', 'Applica': 'Apply', 'Avanti': 'Next', 'Cambia': 'Change', 'Modifica': 'Edit', 'Scegli': 'Choose',
+  'Riprova': 'Try again', 'Rinomina': 'Rename', 'Duplica': 'Duplicate', 'Sposta': 'Move', 'Copia': 'Copy', 'Copiato': 'Copied',
+  'Condividi': 'Share', 'Dettagli': 'Details', 'Ripristina': 'Restore', 'Elimina per sempre': 'Delete forever', 'Sì': 'Yes', 'No': 'No',
+  'Vai': 'Go', 'Cerca': 'Search', 'Inserisci': 'Insert', 'Cancella': 'Clear', 'Unisci': 'Merge', 'Sostituisci': 'Replace',
+  'Importa': 'Import', 'Esporta': 'Export', 'Svuota': 'Empty', 'Attiva': 'Turn on', 'Collega': 'Connect', 'Scollega': 'Disconnect',
+  'Aggiorna': 'Update', 'Ho capito': 'Got it', 'Scrivi qualcosa.': 'Type something.', 'Annullato': 'Undone', 'Altro': 'More',
+  'Informazioni': 'Information', 'Che cosa vuol dire': 'What it means', 'Nessuno': 'None', 'Niente': 'Nothing', 'Tutte': 'All',
+  'Documento': 'Document', 'Documenti': 'Documents', 'Cartella': 'Folder', 'Cartelle': 'Folders', 'Pagine': 'Pages', 'Pagina': 'Page',
+  'Nome': 'Name', 'Colore': 'Color', 'Icona': 'Icon', 'Titolo': 'Title', 'Tipo': 'Type', 'Stato': 'Status', 'Versione': 'Version',
+  'Errore': 'Error', 'Peso': 'Size', 'Creato': 'Created', 'Modificato': 'Modified', 'Segni': 'Marks', 'Protetto da password': 'Password protected',
+  '1 documento': '1 document', '1 pagina': '1 page', '1 selezionato': '1 selected', 'Selezione': 'Selection', 'Seleziona': 'Select',
+  'Archivio bloccato da un\'altra scheda di plico': 'Storage locked by another plico tab',
+  // libreria
+  'Libreria': 'Library', 'Impostazioni': 'Settings', 'Sezioni': 'Sections', 'Preferiti': 'Favorites', 'Preferito': 'Favorite', 'Cestino': 'Trash',
+  'Recenti': 'Recent', 'Per nome': 'By name', 'Ordina': 'Sort', 'Risultati': 'Results', 'Riprendi': 'Resume', 'Tutti i documenti': 'All documents',
+  'Cerca un documento': 'Search for a document', 'Mostra come elenco': 'Show as list', 'Mostra come griglia': 'Show as grid',
+  'L\'ultima copia di sicurezza ha più di 30 giorni.': 'Your last backup is more than 30 days old.', 'Nessuna copia di sicurezza finora.': 'No backup so far.',
+  'Qui arriveranno i tuoi PDF': 'Your PDFs will show up here', 'Importa un documento': 'Import a document', 'Crea un documento vuoto': 'Create a blank document',
+  'Apri il documento di prova': 'Open the sample document', 'Tocca la stella nel menu di un documento.': 'Tap the star in a document\'s menu.',
+  'Sottocartelle': 'Subfolders', 'Questa cartella è vuota.': 'This folder is empty.', 'Sposta qui un documento o importane uno.': 'Move a document here or import one.',
+  'I documenti restano qui 30 giorni, poi vengono eliminati.': 'Documents stay here for 30 days, then they are deleted.', 'Il cestino è vuoto.': 'The trash is empty.',
+  'Nuovo documento vuoto': 'New blank document', 'Nuova cartella': 'New folder', 'Nuova cartella qui': 'New folder here', 'Nuovo': 'New',
+  'Scegli nome, colore e icona': 'Choose name, color and icon', 'Modifica la cartella': 'Edit folder', 'Nome, colore e icona': 'Name, color and icon',
+  'Nome della cartella': 'Folder name', 'Spostato nel cestino': 'Moved to trash', 'Sposta nel cestino': 'Move to trash', 'Sposta in una cartella': 'Move to a folder',
+  'Tolto dalla cartella': 'Removed from folder', 'Aggiunto ai preferiti': 'Added to favorites', 'Tolto dai preferiti': 'Removed from favorites',
+  'Tolti dai preferiti': 'Removed from favorites', 'Aggiunti ai preferiti': 'Added to favorites', 'Togli dai preferiti': 'Remove from favorites',
+  'Aggiungi ai preferiti': 'Add to favorites', 'Salva una copia': 'Save a copy', 'Spostato': 'Moved', 'Escape': 'Escape',
+  'Uno dei documenti non è ancora su questo dispositivo.': 'One of the documents is not on this device yet.',
+  'Una cartella non può andare dentro se stessa.': 'A folder can\'t go inside itself.', 'plico non riesce a preparare tutti i PDF.': 'plico can\'t prepare all the PDFs.',
+  'Chiudi la selezione (Esc)': 'Close selection (Esc)', 'Questo PDF è protetto': 'This PDF is protected', 'Password': 'Password',
+  'plico non riesce a preparare il PDF con i segni': 'plico can\'t prepare the PDF with your marks',
+  'Può succedere con un PDF molto grande su un dispositivo con poca memoria. I segni restano salvati.': 'It can happen with a very large PDF on a device with little memory. Your marks stay saved.',
+  'Salva l\'originale': 'Save the original', 'Preparo il PDF': 'Preparing the PDF', 'Il documento di prova non è disponibile in questo momento.': 'The sample document is not available right now.',
+  'Servono almeno due documenti': 'At least two documents are needed', 'Per unire servono almeno due documenti.': 'You need at least two documents to merge.',
+  'Nome del documento unito': 'Name of the merged document', 'Nome del documento': 'Document name', 'Documenti uniti': 'Merged documents',
+  'Pagine da tenere, per esempio 1-3, 5': 'Pages to keep, for example 1-3, 5', 'Sposta su': 'Move up', 'Sposta giù': 'Move down', 'Togli dall\'elenco': 'Remove from list',
+  'Un solo documento': 'One document', 'Documenti separati': 'Separate documents',
+  'Ordina i documenti come devono comparire. Nel campo Pagine puoi tenerne solo alcune, per esempio 1-3, 5. Dopo, da Pagine, sposti o elimini le singole pagine.': 'Put the documents in the order they should appear. In the Pages field you can keep only some pages, for example 1-3, 5. Later, from Pages, you can move or delete single pages.',
+  'Ogni file diventa un documento. Scegli "Un solo documento" per unirli in quest\'ordine.': 'Each file becomes a document. Choose "One document" to merge them in this order.',
+  'plico non riesce a unire questi documenti.': 'plico can\'t merge these documents.',
+  'plico non apre file Word, Excel e PowerPoint: esportali in PDF dall\'app che li ha creati, poi condividili con plico.': 'plico doesn\'t open Word, Excel or PowerPoint files: export them to PDF from the app that created them, then share them with plico.',
+  'I fumetti CBR e CB7 sono archivi che plico non sa aprire: convertili in CBZ, poi importali.': 'CBR and CB7 comics are archives plico can\'t open: convert them to CBZ, then import them.',
+  'Questo file non si apre: plico legge PDF, EPUB, FB2, fumetti CBZ, immagini, testo, Markdown e HTML. Non è stato importato.': 'This file won\'t open: plico reads PDF, EPUB, FB2, CBZ comics, images, text, Markdown and HTML. It was not imported.',
+  'Questo PDF pesa più di 200 MB: plico non riesce a gestirlo bene su tutti i dispositivi. Non è stato importato.': 'This PDF is larger than 200 MB: plico can\'t handle it well on every device. It was not imported.',
+  'Fumetto': 'Comic', 'Immagine': 'Image', 'Testo': 'Text', 'File': 'File', 'Files': 'Files', 'Importa file': 'Import files',
+  'Lascia qui i documenti': 'Drop documents here', 'Nuova versione pronta': 'New version ready',
+  'I file condivisi non sono arrivati. Riprova da Condividi.': 'The shared files didn\'t arrive. Try again from Share.',
+  'plico non riesce ad aprire il suo archivio su questo dispositivo. Può succedere in una finestra anonima o se lo spazio è finito.': 'plico can\'t open its storage on this device. It can happen in a private window or when space has run out.',
+  'Azioni': 'Actions', 'Altre azioni': 'More actions', 'Menu': 'Menu', 'Nuovo documento': 'New document', 'Importa documenti': 'Import documents',
+  // fogli, sfondi, modelli
+  'Letter': 'Letter', 'Lettera': 'Letter', 'Quadrato': 'Square', 'Vuoto': 'Blank', 'Puntini': 'Dots', 'Righe': 'Lines', 'Quadretti': 'Grid',
+  'Isometrico': 'Isometric', 'Pentagramma': 'Staff', 'Grigio': 'Gray', 'Azzurro': 'Light blue', 'Rosa': 'Pink', 'Verde': 'Green', 'Sabbia': 'Sand',
+  'Ardesia': 'Slate', 'Bianca': 'White', 'Avorio': 'Ivory', 'Perla': 'Pearl', 'Lavagna': 'Blackboard', 'Argomento': 'Topic', 'Lista attività': 'To-do list',
+  'Riunione': 'Meeting', 'Appunti Cornell': 'Cornell notes', 'Due colonne': 'Two columns', 'Planner giornaliero': 'Daily planner',
+  'Planner settimanale': 'Weekly planner', 'Da fare': 'To do', 'Lunedì': 'Monday', 'Martedì': 'Tuesday', 'Mercoledì': 'Wednesday', 'Giovedì': 'Thursday',
+  'Venerdì': 'Friday', 'Sabato': 'Saturday', 'Domenica': 'Sunday', 'Note': 'Notes', 'Data': 'Date', 'Riassunto': 'Summary', 'Partecipanti': 'Participants',
+  'Ordine del giorno': 'Agenda', 'Decisioni': 'Decisions', 'Azioni da fare': 'Action items', 'Priorità': 'Priorities', 'Orari': 'Schedule',
+  'A4 verticale': 'A4 portrait', 'A4 orizzontale': 'A4 landscape', 'Verticale': 'Portrait', 'Orizzontale': 'Landscape', 'Personalizzato': 'Custom',
+  'Orientamento': 'Orientation', 'Larghezza': 'Width', 'Altezza': 'Height', 'Larghezza in millimetri': 'Width in millimeters', 'Altezza in millimetri': 'Height in millimeters',
+  'Misure da 50 a 1000 mm': 'Sizes from 50 to 1000 mm',
+  'Sfondo del foglio': 'Page background', 'Modelli': 'Templates', 'Motivo': 'Pattern', 'Distanza fra le righe': 'Line spacing', 'Passo': 'Spacing',
+  'Spessore': 'Thickness', 'Colore delle linee': 'Line color', 'Carta': 'Paper', 'Colonne': 'Columns', 'Testata con titolo': 'Header with title',
+  'Titolo della testata': 'Header title', 'Campo data': 'Date field', 'Margine a sinistra': 'Left margin', 'Caselle da spuntare': 'Checkboxes',
+  'Colonna Cornell': 'Cornell column', 'Personalizza': 'Customize', 'Formato': 'Size', 'Quante pagine': 'How many pages', 'Applica a': 'Apply to',
+  'Questa pagina': 'This page', 'Tutto il documento': 'Whole document', 'Salva come modello': 'Save as template', 'Rinomina il modello': 'Rename template',
+  'Nome del modello': 'Template name', 'Lo ritrovi fra i modelli, per i fogli nuovi e per le pagine che aggiungi.': 'You\'ll find it among the templates, for new sheets and for the pages you add.',
+  'Modifica il modello': 'Edit template', 'Nuovo modello': 'New template', 'Altro colore': 'Other color', 'Modello personale': 'Personal template',
+  'Scegli lo sfondo dei fogli. Lo cambi quando vuoi, pagina per pagina.': 'Choose the background of the sheets. You can change it whenever you like, page by page.',
+  // documento
+  'Salvataggio in corso': 'Saving', 'Salvato': 'Saved', 'Vai alla pagina': 'Go to page', 'Cerca nel testo': 'Search in text', 'Chiudi la ricerca': 'Close search',
+  'Risultato precedente': 'Previous result', 'Risultato successivo': 'Next result', 'Nessun risultato': 'No results',
+  'Aggiungi pagine o documenti': 'Add pages or documents', 'Schermo intero': 'Full screen', 'Esci dallo schermo intero': 'Exit full screen',
+  'Questo documento non c\'è più.': 'This document is gone.', 'Il PDF di questo documento non è ancora su questo dispositivo. Arriverà con la sincronizzazione.': 'This document\'s PDF is not on this device yet. It will arrive with sync.',
+  'Scrivi': 'Write', 'Leggi': 'Read', 'Apro il documento': 'Opening the document', 'Torna alla libreria': 'Back to library', 'Torna indietro': 'Go back',
+  'Cerca nel testo (Ctrl+F)': 'Search in text (Ctrl+F)', 'Schermo intero (F)': 'Full screen (F)', 'Condividi il PDF con i segni': 'Share the PDF with marks',
+  'Esci dallo schermo intero (Esc)': 'Exit full screen (Esc)', 'Password non corretta. Riprova.': 'Wrong password. Try again.',
+  'plico non salva la password: la chiede a ogni apertura.': 'plico doesn\'t save the password: it asks for it every time.', 'Questo file non è un PDF leggibile.': 'This file is not a readable PDF.',
+  'Scorri le pagine': 'Scroll through pages', 'Barra delle pagine': 'Page bar', 'Trascina per scorrere le pagine': 'Drag to scroll through pages',
+  'Chiudi la barra delle pagine': 'Close page bar',
+  // scrittura
+  'Inchiostro': 'Ink', 'Blu': 'Blue', 'Ruggine': 'Rust', 'Verderame': 'Verdigris', 'Acciaio': 'Steel', 'Ottone': 'Brass', 'Giallo': 'Yellow',
+  'Linea': 'Line', 'Freccia': 'Arrow', 'Rettangolo': 'Rectangle', 'Ellisse': 'Ellipse', 'Penna': 'Pen', 'Evidenziatore': 'Highlighter', 'Gomma': 'Eraser',
+  'Forme': 'Shapes', 'Forma': 'Shape', 'Dimensione': 'Size', 'Firma': 'Signature',
+  'penna': 'pen', 'evidenziatore': 'highlighter', 'gomma': 'eraser', 'forme': 'shapes', 'testo': 'text', 'seleziona': 'select',
+  'Il tratto segue la pressione della penna.': 'The stroke follows the pen pressure.',
+  'Il colore resta sotto il testo. Se parti da una parola, segue il testo.': 'The color stays under the text. If you start on a word, it follows the text.',
+  'Cancella il segno intero che tocca. Con la S Pen basta tenere premuto il tasto laterale.': 'Erases the whole mark it touches. With the S Pen just hold the side button.',
+  'Trascina per tracciare la forma.': 'Drag to draw the shape.',
+  'Tocca la pagina e scrivi. Tocca un testo per correggerlo; trascina la maniglia per spostarlo.': 'Tap the page and type. Tap a text to edit it; drag the handle to move it.',
+  'Tocca un segno o trascina un riquadro intorno ai segni. Poi spostali, ridimensionali dagli angoli, cambia colore, copiali o eliminali.': 'Tap a mark or drag a box around marks. Then move them, resize them from the corners, change color, copy or delete them.',
+  'Gomma: tocca i segni da cancellare': 'Eraser: tap the marks to erase', 'Questa pagina non ha segni.': 'This page has no marks.', 'Segni della pagina cancellati': 'Page marks cleared',
+  'plico non riesce a salvare su questo dispositivo. I segni restano finché tieni aperta questa pagina.': 'plico can\'t save on this device. Your marks stay as long as you keep this page open.',
+  'Non è stato possibile preparare la copia.': 'The copy couldn\'t be prepared.', 'Scrivi con il dito': 'Write with your finger',
+  'Ora il dito scrive, due dita scorrono': 'Now your finger writes, two fingers scroll', 'Ora il dito scorre': 'Now your finger scrolls',
+  'Gomma del tasto della penna attiva: tocca per spegnerla': 'Pen button eraser on: tap to turn it off', 'Gomma del tasto della penna': 'Pen button eraser',
+  'Altri strumenti': 'More tools', 'Inserisci un\'immagine o la firma': 'Insert an image or your signature', 'Tavolozza': 'Palette',
+  'Dimensione e altri colori': 'Size and more colors', 'Spessore e altri colori': 'Thickness and more colors', 'Chiudi la tavolozza': 'Close palette',
+  'Raddrizza tenendo premuto': 'Straighten by holding', 'Agganciato al testo': 'Snap to text', 'Linea dritta automatica': 'Automatic straight line',
+  'Spessore preciso': 'Precise thickness', 'Cancella i segni di questa pagina': 'Clear the marks on this page',
+  'Il tasto della penna non fa nulla: lo cambi nelle Impostazioni.': 'The pen button does nothing: you can change it in Settings.',
+  'Premi una volta il tasto della penna, vicino allo schermo, per passare alla gomma e tornare indietro.': 'Press the pen button once, near the screen, to switch to the eraser and back.',
+  'Con la penna basta tenere premuto il tasto laterale.': 'With the pen just hold the side button.', 'Strumenti di scrittura': 'Writing tools',
+  'Annulla (Ctrl+Z)': 'Undo (Ctrl+Z)', 'Ripeti (Ctrl+Maiusc+Z)': 'Redo (Ctrl+Shift+Z)', 'Leggi (Esc)': 'Read (Esc)',
+  'Tieni premuta la barra per spostarla': 'Hold the bar to move it', 'Sposta la barra': 'Move the bar',
+  'Sposta il testo': 'Move text', 'Trascina per spostare': 'Drag to move', 'Alcuni caratteri non si vedranno negli altri lettori PDF.': 'Some characters won\'t show in other PDF readers.',
+  '1 segno selezionato': '1 mark selected', 'Delete': 'Delete', 'Backspace': 'Backspace',
+  'Immagine inserita: trascinala o ridimensionala dagli angoli': 'Image inserted: drag it or resize it from the corners',
+  'Questa immagine non si apre. Prova con un file PNG o JPEG.': 'This image won\'t open. Try a PNG or JPEG file.', 'Riquadro per la firma': 'Signature box',
+  'Firma inserita: trascinala dove serve': 'Signature inserted: drag it where you need it', 'Disegna la firma': 'Draw your signature',
+  'Con la penna o con il dito. Resta salvata su questo dispositivo.': 'With the pen or your finger. It stays saved on this device.',
+  'La firma è vuota.': 'The signature is empty.', 'Disegnane una nuova': 'Draw a new one', 'Usa questa firma': 'Use this signature',
+  'Scrivi il testo': 'Type the text', 'Colore del testo': 'Text color', 'Elimina i segni scelti': 'Delete selected marks', 'Copia i segni scelti': 'Copy selected marks',
+  // pagine
+  'plico non riesce a cambiare le pagine di questo PDF.': 'plico can\'t change the pages of this PDF.', 'Un documento ha almeno una pagina.': 'A document has at least one page.',
+  'Pagina aggiunta': 'Page added', 'Pagina spostata': 'Page moved', 'Nessuna pagina da inserire.': 'No pages to insert.',
+  'Questo documento non ha fogli di plico: lo sfondo si cambia solo sulle pagine create in plico.': 'This document has no plico sheets: the background can only be changed on pages created in plico.',
+  'Sfondo cambiato in tutto il documento': 'Background changed in the whole document',
+  'Sfondo cambiato sui fogli di plico; le pagine del PDF restano come sono.': 'Background changed on plico sheets; the PDF pages stay as they are.',
+  'Questa pagina viene dal PDF: il suo sfondo non si cambia. Aggiungere dopo una pagina vuota con lo sfondo che scegli?': 'This page comes from the PDF: its background can\'t be changed. Add a blank page after it with the background you choose?',
+  'Aggiungi una pagina': 'Add a page', 'In testa al documento': 'At the start of the document', 'Alla fine': 'At the end', 'Dove': 'Where',
+  'Pagine vuote': 'Blank pages', 'Con lo sfondo e il modello che scegli': 'With the background and template you choose', 'Un documento della libreria': 'A document from the library',
+  'Tutte le pagine o solo alcune, con i loro segni': 'All pages or just some, with their marks', 'File dal dispositivo': 'Files from the device',
+  'PDF, ePub, fumetti CBZ, immagini, testi: anche più di uno': 'PDF, ePub, CBZ comics, images, text: even more than one',
+  'Nella libreria non ci sono altri documenti.': 'There are no other documents in the library.', 'Pagine da inserire, per esempio 1-3, 5': 'Pages to insert, for example 1-3, 5',
+  'Inserisci un documento': 'Insert a document', 'Scegli un documento.': 'Choose a document.', 'Pagine: scrivi per esempio 1-3, 5.': 'Pages: type for example 1-3, 5.',
+  'Aggiungi pagina vuota dopo': 'Add blank page after', 'Sfondo (pagina del PDF)': 'Background (PDF page)', 'Elimina la pagina': 'Delete page',
+  'Sposta prima': 'Move earlier', 'Sposta dopo': 'Move later', 'Aggiungi qui': 'Add here', 'Prima': 'Before', 'Dopo': 'After',
+  // impostazioni e guida
+  'A cosa serve': 'What it\'s for', 'Come funziona': 'How it works', 'Colore e tratto': 'Color and stroke', 'Il tasto della penna': 'The pen button',
+  'Pagine e documenti': 'Pages and documents', 'Sfondi e modelli': 'Backgrounds and templates', 'Esempio': 'Example', 'Attenzione': 'Be careful',
+  'plico apre i tuoi documenti, te li fa leggere e ti lascia scriverci sopra a mano. Legge i PDF e anche libri ePub e FB2, fumetti CBZ, immagini, testi e Markdown: li trasforma in PDF, così li sottolinei e ci scrivi come su un PDF. I documenti restano su questo dispositivo.': 'plico opens your documents, lets you read them and write on them by hand. It reads PDFs and also ePub and FB2 books, CBZ comics, images, text and Markdown: it turns them into PDFs, so you can underline and write on them as on a PDF. Your documents stay on this device.',
+  'Importa uno o più documenti con il + o con Importa. Tocca un documento per leggerlo. Tocca Scrivi per usare penna, evidenziatore e gomma; tocca Leggi per tornare alla lettura. Con una penna, come la S Pen, la penna scrive e il dito scorre. Ogni segno si salva da solo. Il pulsante Schermo intero, o il tasto F, nasconde tutto tranne la pagina, in lettura e in scrittura. Tieni premuta la barra degli strumenti e trascinala su un lato qualsiasi dello schermo. Il numero di pagina in alto apre una barra per scorrere velocemente le pagine.': 'Import one or more documents with + or Import. Tap a document to read it. Tap Write to use pen, highlighter and eraser; tap Read to go back to reading. With a pen, like the S Pen, the pen writes and your finger scrolls. Every mark saves itself. The Full screen button, or the F key, hides everything but the page, while reading and writing. Hold the writing toolbar and drag it to any edge of the screen. The page number at the top opens a bar to slide quickly through the pages.',
+  'Tocca il colore attivo, o di nuovo lo strumento attivo, per aprire la tavolozza: colori, colori tuoi, spessore con l\'anteprima del tratto. Appena scegli un colore o uno spessore la tavolozza si chiude e il tratto successivo lo usa.': 'Tap the active color, or the active tool again, to open the palette: colors, your own colors, thickness with a stroke preview. As soon as you pick a color or a thickness the palette closes and the next stroke uses it.',
+  'Tieni premuto il tasto laterale della S Pen mentre scrivi e la penna diventa una gomma; lo lasci e torna penna. Nelle Impostazioni puoi scegliere che una pressione accenda e spenga la gomma, oppure che il tasto non faccia nulla. La gomma in fondo alle penne che la hanno funziona sempre.': 'Hold the S Pen side button while writing and the pen becomes an eraser; release it and it\'s a pen again. In Settings you can choose that one press turns the eraser on and off, or that the button does nothing. The eraser at the end of pens that have one always works.',
+  'Da Pagine, nel menu del documento, vedi tutte le pagine: tocca + fra una pagina e l\'altra per aggiungere in quel punto pagine vuote, un documento della libreria (anche solo alcune pagine) o file del dispositivo. Sposti ed elimini le pagine con le frecce e il menu. Se importi più file insieme, plico ti chiede se tenerli separati o farne un solo documento, nell\'ordine che scegli e con le pagine che vuoi.': 'From Pages, in the document menu, you see all the pages: tap + between two pages to add blank pages, a document from the library (even just some pages) or files from the device at that point. Move and delete pages with the arrows and the menu. If you import several files together, plico asks whether to keep them separate or make one document, in the order you choose and with the pages you want.',
+  'Un documento vuoto nasce con lo sfondo che scegli: bianco, puntini, righe, quadretti, isometrico, pentagramma, oppure un modello come Cornell, colonne, attività, riunione, agenda del giorno o della settimana, in formato A5, A4, A3, Lettera, quadrato o con misure personalizzate. Con Personalizza cambi passo, spessore, colore delle linee, carta, colonne, testata, margine. Salva come modello per riusarlo. Dal menu del documento, Sfondo del foglio cambia la pagina o tutto il documento. Nelle Impostazioni scegli gli sfondi predefiniti.': 'A blank document starts with the background you choose: blank, dots, lines, grid, isometric, staff, or a template like Cornell, columns, to-do, meeting, daily or weekly planner, in A5, A4, A3, Letter, square or a custom size. With Customize you change spacing, thickness, line color, paper, columns, header, margin. Save as template to reuse it. From the document menu, Page background changes the page or the whole document. In Settings you choose the default backgrounds.',
+  'Con Testo scrivi con la tastiera; con Forme tracci linee, frecce, rettangoli ed ellissi; con Seleziona sposti, ridimensioni, copi o elimini i segni. Dal menu inserisci un\'immagine o la tua firma. Nella libreria tieni premuto un documento per sceglierne più di uno, poi trascinali su una cartella o uniscili. Le cartelle hanno un colore e un\'icona a scelta. Doppio tocco per ingrandire, tocco con due dita per annullare.': 'With Text you type with the keyboard; with Shapes you draw lines, arrows, rectangles and ellipses; with Select you move, resize, copy or delete marks. From the menu you insert an image or your signature. In the library hold a document to select more than one, then drag them onto a folder or merge them. Folders have a color and an icon of your choice. Double tap to zoom, two-finger tap to undo.',
+  'Ti arriva un modulo. Condividi > plico, firmi, poi Condividi per rimandarlo. Chi lo riceve vede la firma con qualsiasi lettore PDF.': 'You receive a form. Share > plico, sign, then Share to send it back. Whoever receives it sees the signature in any PDF reader.',
+  'I documenti vivono nel browser di questo dispositivo: se cancelli i dati del sito o disinstalli l\'app, li perdi. Esporta ogni tanto una copia di sicurezza dalle Impostazioni. Su iPhone il sistema può svuotare l\'archivio dopo un lungo periodo senza uso. plico regge documenti fino a 200 MB; uno molto grande si apre più lentamente. plico non modifica il testo dei PDF e non apre file Word, Excel o PowerPoint: esportali in PDF dall\'app che li ha creati.': 'Documents live in this device\'s browser: if you clear the site data or uninstall the app, you lose them. Export a backup from Settings now and then. On iPhone the system may clear storage after a long period without use. plico handles documents up to 200 MB; a very large one opens more slowly. plico doesn\'t edit the text of PDFs and doesn\'t open Word, Excel or PowerPoint files: export them to PDF from the app that created them.',
+  'Quando importo un file, plico ne fa una copia?': 'When I import a file, does plico make a copy?',
+  'Sì. plico copia il documento nel proprio archivio, dentro il browser di questo dispositivo. Il file originale resta dov\'era e non viene mai modificato.': 'Yes. plico copies the document into its own storage, inside this device\'s browser. The original file stays where it was and is never modified.',
+  'Se cancello il file originale, sparisce anche da plico?': 'If I delete the original file, does it disappear from plico too?',
+  'No. La copia di plico è indipendente: puoi cancellare, spostare o rinominare l\'originale senza conseguenze. Vale anche al contrario: eliminare un documento in plico non tocca l\'originale.': 'No. plico\'s copy is independent: you can delete, move or rename the original with no consequences. It also works the other way round: deleting a document in plico doesn\'t touch the original.',
+  'Dove trovo i documenti con i miei segni?': 'Where do I find the documents with my marks?',
+  'Non si vedono nell\'Archivio del telefono. Usa Condividi o Salva una copia: ottieni un PDF con i segni, che si apre con qualsiasi lettore, anche per stampare.': 'They don\'t show in the phone\'s Files app. Use Share or Save a copy: you get a PDF with your marks, which opens in any reader, also for printing.',
+  'Che cosa succede a ePub, fumetti e immagini?': 'What happens to ePubs, comics and images?',
+  'plico li trasforma in PDF al momento dell\'importazione: i libri con impaginazione da lettura, le immagini e i fumetti una pagina per immagine. Da lì in poi li leggi e ci scrivi come su un PDF. I fumetti CBR, che sono archivi RAR, vanno prima convertiti in CBZ.': 'plico turns them into PDFs when importing: books with a reading layout, images and comics one page per image. From then on you read and write on them as on a PDF. CBR comics, which are RAR archives, must be converted to CBZ first.',
+  'Si sincronizza fra più dispositivi?': 'Does it sync between devices?',
+  'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.': 'Dropbox sync is ready and turns on as soon as the app is connected to its Dropbox account. Until then use Export all and Import a backup.',
+  'Come cambio la lingua?': 'How do I change the language?',
+  'Nelle Impostazioni, sezione Aspetto: Lingua. Puoi scegliere italiano, inglese o la lingua del dispositivo. L\'app si riapre nella lingua scelta.': 'In Settings, Appearance section: Language. You can choose Italian, English or the device language. The app reopens in the chosen language.',
+  'pdf.js 6.4.299, Mozilla: licenza Apache 2.0, con i font standard Foxit e Liberation e le rispettive licenze.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: licenza MIT.\n\nSpace Grotesk, Space Mono e Poppins: SIL Open Font License 1.1.\n\nIl testo completo delle licenze è nel file LICENZE.txt del sito e in lib/pdfjs/LICENSE.': 'pdf.js 6.4.299, Mozilla: Apache 2.0 license, with the Foxit and Liberation standard fonts and their licenses.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: MIT license.\n\nSpace Grotesk, Space Mono and Poppins: SIL Open Font License 1.1.\n\nThe full text of the licenses is in the LICENZE.txt file on the site and in lib/pdfjs/LICENSE.',
+  'Non ci sono documenti da esportare.': 'There are no documents to export.', 'Preparo la copia di sicurezza': 'Preparing the backup', 'Copia salvata': 'Backup saved',
+  'Questo file non è una copia di sicurezza di plico.': 'This file is not a plico backup.', 'Importa una copia': 'Import a backup',
+  'Aggiunge ciò che manca e tiene la versione più recente.': 'Adds what\'s missing and keeps the most recent version.', 'I documenti di adesso vanno nel Cestino.': 'The current documents go to the Trash.',
+  'Importo la copia': 'Importing the backup', '1 documento importato': '1 document imported',
+  'plico non riesce a importare la copia su questo dispositivo. Nulla è andato perso.': 'plico can\'t import the backup on this device. Nothing was lost.',
+  'Scrittura': 'Writing', 'Barra degli strumenti': 'Toolbar', 'Su tablet e PC': 'On tablets and computers', 'Destra': 'Right', 'Sinistra': 'Left',
+  'In alto': 'Top', 'In basso': 'Bottom', 'Puoi anche tenerla premuta e trascinarla su un lato': 'You can also hold it and drag it to an edge',
+  'Tieni ferma la penna a fine tratto': 'Hold the pen still at the end of the stroke', 'Per l\'evidenziatore': 'For the highlighter',
+  'Evidenziatore agganciato al testo': 'Highlighter snaps to text', 'Se parti da una parola, segue le righe del testo': 'If you start on a word, it follows the lines of text',
+  'Tasto della penna': 'Pen button', 'Tienilo premuto per cancellare': 'Hold it to erase', 'Premilo per passare alla gomma e tornare': 'Press it to switch to the eraser and back',
+  'Non fa nulla': 'Does nothing', 'Alterna': 'Toggle', 'Prova la penna': 'Test the pen', 'Pressione, inclinazione, tasto laterale': 'Pressure, tilt, side button',
+  'Firma salvata': 'Saved signature', 'Su questo dispositivo': 'On this device', 'Firma cancellata': 'Signature deleted', 'Aspetto': 'Appearance', 'Tema': 'Theme',
+  'Automatico': 'Automatic', 'Chiaro': 'Light', 'Scuro': 'Dark', 'Animazione di avvio': 'Startup animation', 'Spenta anche con "riduci movimento"': 'Also off with "reduce motion"',
+  'Lingua': 'Language', 'Del dispositivo': 'Device', 'Italiano': 'Italiano', 'English': 'English', 'L\'app si riapre nella lingua scelta': 'The app reopens in the chosen language',
+  'Fogli e modelli': 'Sheets and templates', 'Documento vuoto nuovo': 'New blank document', 'Sfondo e formato proposti quando crei un documento vuoto.': 'Background and size suggested when you create a blank document.',
+  'Pagine aggiunte': 'Added pages', 'Sfondo proposto per le pagine vuote che aggiungi a un PDF.': 'Background suggested for the blank pages you add to a PDF.',
+  'Parti da un modello e personalizzalo': 'Start from a template and customize it', 'Crea un modello tuo, per esempio un planner o un foglio a colonne': 'Create your own template, for example a planner or a sheet with columns',
+  'Archivio': 'Storage', 'Spazio usato': 'Space used', 'Protezione dalla pulizia': 'Protection from cleanup', 'Il browser non cancella i documenti se manca spazio': 'The browser doesn\'t delete documents when space runs low',
+  'Non attiva': 'Off', 'plico chiede al browser di non cancellare i documenti quando lo spazio del dispositivo finisce. Il browser può dire di no, per esempio se plico non è installata: in quel caso esporta più spesso una copia di sicurezza.': 'plico asks the browser not to delete documents when the device runs out of space. The browser may say no, for example if plico is not installed: in that case export a backup more often.',
+  'Protezione attiva': 'Protection on', 'Il browser non ha concesso la protezione. Esporta ogni tanto una copia.': 'The browser didn\'t grant protection. Export a backup now and then.',
+  'Esporta tutto': 'Export all', 'Nessuna copia finora': 'No backup so far', 'Unisci o Sostituisci': 'Merge or Replace', 'Svuota il cestino': 'Empty trash',
+  'Guida': 'Guide', 'Come funziona e domande frequenti': 'How it works and frequently asked questions', 'Domande frequenti': 'Frequently asked questions',
+  'Come funziona plico, passo per passo': 'How plico works, step by step', 'Copie dei file, formati, sincronizzazione': 'File copies, formats, sync',
+  'Versione e licenze': 'Version and licenses', 'Licenze': 'Licenses', 'pdf.js (Apache 2.0), perfect-freehand (MIT), caratteri (OFL)': 'pdf.js (Apache 2.0), perfect-freehand (MIT), fonts (OFL)',
+  // penna
+  'Dito': 'Finger', 'Mouse': 'Mouse', 'Pressione': 'Pressure', 'Inclinazione': 'Tilt', 'Vicina allo schermo': 'Near the screen', 'Eventi al secondo': 'Events per second',
+  'Punti per evento': 'Points per event', 'Riquadro per provare la penna': 'Box to test the pen', 'Rilevato': 'Detected', 'Torna alle impostazioni': 'Back to settings',
+  'Tasto laterale': 'Side button', 'Gomma della penna': 'Pen eraser', 'Non rilevato': 'Not detected',
+  'Scrivi nel riquadro. Premi il tasto laterale della S Pen per vedere se plico lo riconosce; avvicina la penna senza toccare per la sospensione.': 'Write in the box. Press the S Pen side button to see if plico recognizes it; bring the pen close without touching to test hovering.',
+  // sincronizzazione
+  'Il collegamento con Dropbox è scaduto. Collega di nuovo.': 'The Dropbox connection has expired. Connect again.', 'Dropbox non risponde come dovrebbe': 'Dropbox is not responding as it should',
+  'Collegamento con Dropbox annullato.': 'Dropbox connection cancelled.', 'Il collegamento con Dropbox non è andato a buon fine. Riprova.': 'The Dropbox connection failed. Try again.',
+  'Dropbox non è collegato.': 'Dropbox is not connected.', 'Lo spazio su Dropbox è finito. I documenti restano su questo dispositivo.': 'Your Dropbox space is full. Documents stay on this device.',
+  'Dropbox ha rifiutato la richiesta': 'Dropbox refused the request', 'Sincronizzazione in corso': 'Syncing', 'qualcosa non è andato': 'something went wrong',
+  'Sincronizzazione': 'Sync', 'i file su Dropbox cambiano mentre plico li aggiorna. Riprova fra poco.': 'the files on Dropbox are changing while plico updates them. Try again shortly.',
+  'Il documento è cambiato su un altro dispositivo: chiudilo e riaprilo per vederlo aggiornato.': 'The document changed on another device: close and reopen it to see it updated.',
+  'Dropbox in arrivo': 'Dropbox coming soon', 'Dropbox': 'Dropbox', 'Dropbox non collegato': 'Dropbox not connected',
+  'La sincronizzazione con Dropbox è pronta e si attiva con un prossimo aggiornamento, quando l\'app sarà collegata al suo account Dropbox. Intanto usa Esporta tutto e Importa una copia.': 'Dropbox sync is ready and will turn on with a future update, once the app is connected to its Dropbox account. In the meantime use Export all and Import a backup.',
+  'I documenti vanno nella cartella Applicazioni/plico del tuo Dropbox. Ad app chiusa non si sincronizza nulla.': 'Documents go into the Apps/plico folder of your Dropbox. Nothing syncs while the app is closed.',
+  'Solo con Wi-Fi': 'Wi-Fi only', 'Con la rete mobile le modifiche restano in coda': 'On mobile data, changes wait in the queue',
+  'I documenti restano su questo dispositivo e su Dropbox.': 'Documents stay on this device and on Dropbox.', 'Il collegamento con Dropbox non è andato a buon fine.': 'The Dropbox connection failed.',
+  'Qualcosa non è andato. Riprova.': 'Something went wrong. Try again.', 'Sincronizza ora': 'Sync now', 'In coda': 'Queued', 'Non sincronizzato': 'Not synced',
+  // formati e conversione
+  'Lettura del PDF': 'Reading the PDF', 'Nessuna immagine leggibile': 'No readable image', 'EPUB senza indice': 'EPUB without a table of contents',
+  'Nessuna immagine nel fumetto': 'No images in the comic', 'Formato non riconosciuto': 'Unrecognized format', 'Appunti': 'Notes',
+  // titoli della scheda del browser
+  'Leggi i PDF e scrivici sopra a mano': 'Read PDFs and write on them by hand',
+  'Parole chiave': 'Keywords', 'Settimana dal': 'Week of', 'orizzontale': 'landscape', 'verticale': 'portrait',
+  'Barra a destra': 'Toolbar on the right', 'Barra a sinistra': 'Toolbar on the left', 'Barra in alto': 'Toolbar at the top', 'Barra in basso': 'Toolbar at the bottom'
+};
+
+// testi con parti variabili: [modello, sostituzione]. Le parti fra parentesi si traducono a loro volta se sono nel dizionario.
+const N = '(\\d+)', Q = '"(.+)"', X = '(.+)';
+const MODELLI_TESTO = [
+  [`^${X} \\(1 pagina\\)$`, '$1 (1 page)'], [`^${X} \\(${N} pagine\\)$`, '$1 ($2 pages)'],
+  [`^${Q} è protetto da password: non si può inserire\\.$`, '"$1" is password protected: it can\'t be inserted.'],
+  [`^${Q} è protetto da password: non si può unire\\.$`, '"$1" is password protected: it can\'t be merged.'],
+  [`^${Q} non si apre\\.$`, '"$1" won\'t open.'], [`^${Q} inserito$`, '"$1" inserted'], [`^${N} documenti inseriti$`, '$1 documents inserted'],
+  [`^Aggiungi dopo la pagina ${N}$`, 'Add after page $1'], [`^Azioni per la cartella ${X}$`, 'Actions for folder $1'], [`^Azioni per la pagina ${N}$`, 'Actions for page $1'],
+  [`^Azioni per ${X}$`, 'Actions for $1'], [`^Barra ${X}, raddrizza (acceso|spento)$`, 'Toolbar $1, straighten $2'],
+  [`^Colore personale ${X}$`, 'Custom color $1'], [`^Colore: ${X}$`, 'Color: $1'], [`^Colore ${X}$`, 'Color $1'],
+  [`^Copia salvata\\. ${N} documenti protetti sono senza i segni: aprili e salva una copia\\.$`, 'Backup saved. $1 protected documents are without marks: open them and save a copy.'],
+  [`^Copiati ${N} segni$`, 'Copied $1 marks'], [`^Di nuovo ${X}$`, 'Back to $1'], [`^Dimensione ${N} punti$`, 'Size $1 points'],
+  [`^Documento unito: ${X}$`, 'Merged document: $1'], [`^Dopo la pagina ${N}$`, 'After page $1'], [`^Dropbox - ${X}$`, 'Dropbox - $1'],
+  [`^Dropbox collegato: ${X}$`, 'Dropbox connected: $1'], [`^Dropbox collegato$`, 'Dropbox connected'], [`^Duplicato: ${X}$`, 'Duplicated: $1'],
+  [`^Elimina il modello ${X}$`, 'Delete template $1'], [`^Eliminare il modello ${Q}\\? I fogli già fatti restano come sono\\.$`, 'Delete the template "$1"? Sheets already made stay as they are.'],
+  [`^Eliminare per sempre ${N} documenti\\? Non si può annullare\\.$`, 'Delete $1 documents forever? This can\'t be undone.'],
+  [`^Eliminare per sempre ${Q}\\? Non si può annullare\\.$`, 'Delete "$1" forever? This can\'t be undone.'],
+  [`^Eliminati ${N} segni$`, 'Deleted $1 marks'], [`^Errore: ${X}$`, 'Error: $1'], [`^Icona ${X}$`, 'Icon $1'],
+  [`^Importa ${N} documenti$`, 'Import $1 documents'], [`^Importato: ${X}$`, 'Imported: $1'], [`^Importo ${N} documenti$`, 'Importing $1 documents'], [`^Importo ${X}$`, 'Importing $1'],
+  [`^Inserisci ${N} file$`, 'Insert $1 files'],
+  [`^La copia contiene ${X} e ${N} cartelle\\.$`, 'The backup contains $1 and $2 folders.'],
+  [`^La pagina ${N} ha dei segni\\. Eliminarla insieme ai suoi segni\\?$`, 'Page $1 has marks. Delete it together with its marks?'],
+  [`^La pagina ${N} viene dal PDF: scegli "Tutto il documento" per cambiare i fogli di plico\\.$`, 'Page $1 comes from the PDF: choose "Whole document" to change the plico sheets.'],
+  [`^La pagina ${N} viene dal PDF: puoi cambiare gli altri fogli di plico\\.$`, 'Page $1 comes from the PDF: you can change the other plico sheets.'],
+  [`^Manca il PDF originale di ${Q} su questo dispositivo\\.$`, 'The original PDF of "$1" is missing on this device.'],
+  [`^Modello salvato: ${X}$`, 'Template saved: $1'], [`^Nessun documento ha ${Q} nel nome\\.$`, 'No document has "$1" in its name.'],
+  [`^Nuovi documenti: ${X}, ${X}$`, 'New documents: $1, $2'], [`^Ordina: ${X}$`, 'Sort: $1'],
+  [`^Pagina ${N}$`, 'Page $1'], [`^Pagina ${N} eliminata$`, 'Page $1 deleted'], [`^Pagina ${N} di ${N}, vai alla pagina$`, 'Page $1 of $2, go to page'], [`^Pagina ${N} di ${N}, scorri le pagine$`, 'Page $1 of $2, scroll through pages'],
+  [`^Pagina ${N} di ${N}$`, 'Page $1 of $2'], [`^Pagina ${N}: ${X}$`, 'Page $1: $2'], [`^Pagina, da 1 a ${N}$`, 'Page, from 1 to $1'],
+  [`^Pagine di ${Q}: scrivi per esempio 1-3, 5\\.$`, 'Pages of "$1": type for example 1-3, 5.'], [`^Pagine di ${X}, per esempio 1-3, 5$`, 'Pages of $1, for example 1-3, 5'],
+  [`^Pagine vuote aggiunte a un PDF: ${X}\\. Nei fogli di plico la pagina nuova riprende lo sfondo di quella vicina\\.$`, 'Blank pages added to a PDF: $1. In plico sheets the new page takes the background of the one next to it.'],
+  [`^Preparo ${Q}$`, 'Preparing "$1"'], [`^Preparo ${N} file$`, 'Preparing $1 files'], [`^Preparo ${N} PDF$`, 'Preparing $1 PDFs'],
+  [`^Prima di pag\\. ${N}$`, 'Before p. $1'], [`^Dopo pag\\. ${N}$`, 'After p. $1'],
+  [`^Ripristinato: ${X}$`, 'Restored: $1'], [`^Ripristinati ${N} documenti$`, 'Restored $1 documents'],
+  [`^Scrivi un numero da 1 a ${N}\\.$`, 'Type a number from 1 to $1.'], [`^Sfondo della pagina ${N} cambiato$`, 'Page $1 background changed'],
+  [`^Sincronizzato alle ${X}$`, 'Synced at $1'], [`^Spessore ${N} di 5$`, 'Thickness $1 of 5'],
+  [`^Spostati ${N} elementi in ${X}$`, 'Moved $1 items to $2'], [`^Spostato in ${X}$`, 'Moved to $1'], [`^Spostati nel cestino: ${N} elementi$`, 'Moved to trash: $1 items'],
+  [`^Tavolozza: colore ${X}$`, 'Palette: color $1'], [`^Tavolozza: ${X}$`, 'Palette: $1'], [`^Tema ${X}, ${X}$`, 'Theme: $1, $2'], [`^Tema ${X}$`, 'Theme: $1'],
+  [`^Ultima copia: ${X}$`, 'Last backup: $1'], [`^${X} - ultima copia ${X}$`, '$1 - last backup $2'], [`^${X} - nessuna copia finora$`, '$1 - no backup so far'],
+  [`^Unisci ${N} documenti$`, 'Merge $1 documents'], [`^Unisco ${N} documenti$`, 'Merging $1 documents'], [`^Vai alla pagina ${N}$`, 'Go to page $1'],
+  [`^${N} documenti importati$`, '$1 documents imported'], [`^${N} documenti su questo dispositivo$`, '$1 documents on this device'], [`^1 documento su questo dispositivo$`, '1 document on this device'],
+  [`^${N} documenti$`, '$1 documents'], [`^${N} elementi$`, '$1 items'], [`^${X}, ${N} elementi$`, '$1, $2 items'], [`^${N} pagine$`, '$1 pages'], [`^${N} pagine aggiunte$`, '$1 pages added'],
+  [`^${N} segni selezionati$`, '$1 marks selected'], [`^${N} selezionati$`, '$1 selected'], [`^${X} pag\\.$`, '$1 p.'], [`^${X} - ${X} pag\\.$`, '$1 - $2 p.'], [`^${X} - ${X} pag\\. - ${X}$`, '$1 - $2 p. - $3'],
+  [`^(1 pagina|${N} pagine)\\. Tocca \\+ per aggiungere pagine o documenti in quel punto\\.$`, '$1. Tap + to add pages or documents at that point.'],
+  [`^${X} - pagina ${N} di ${X}$`, '$1 - page $2 of $3'], [`^(-?\\d+) gradi, (-?\\d+) gradi$`, '$1 degrees, $2 degrees'],
+  [`^${X} - plico$`, '$1 - plico'], [`^versione ${X}$`, 'version $1'], [`^plico ${X} - by$`, 'plico $1 - by'],
+  [`^${X} \\(${X}, ${X}\\)$`, '$1 ($2, $3)'], [`^Pagina ${N}, ${X}$`, 'Page $1, $2'],
+  [`^plico non riesce a leggere questo file \\(${X}\\): ${Q}\\. Non è stato importato\\.$`, 'plico can\'t read this file ($1): "$2". It was not imported.'],
+  [`^plico non riesce a salvare ${Q} su questo dispositivo\\. Non è stato importato\\.$`, 'plico can\'t save "$1" on this device. It was not imported.'],
+  [`^Spazio libero: ${X}$`, 'Free space: $1'], [`^Pagina ${N} di ${N} - ${X}$`, 'Page $1 of $2 - $3'],
+  [`^${X} \\(([A-Z])\\)$`, '$1 ($2)'],
+  [`^${X} - ${X}$`, '$1 - $2']
+].map(([m, s]) => [new RegExp(m, 's'), s]);
+const ATTRIBUTI = ['aria-label', 'title', 'placeholder'];
+const PICCOLI = { 'acceso': 'on', 'spento': 'off', 'automatico': 'automatic', 'chiaro': 'light', 'scuro': 'dark', 'a destra': 'on the right', 'a sinistra': 'on the left',
+  'in alto': 'at the top', 'in basso': 'at the bottom', 'libro': 'book', 'lavoro': 'work', 'casa': 'home', 'scuola': 'school', 'soldi': 'money', 'cuore': 'heart',
+  'viaggio': 'travel', 'salute': 'health', 'musica': 'music', 'foto': 'photo', 'auto': 'car', 'idea': 'idea', 'contratto': 'contract', 'persone': 'people',
+  'cartella': 'folder', 'stella': 'star', 'Tutti i documenti': 'All documents' };
+
+const memo = new Map();
+function t(s) {
+  if (!INGLESE || typeof s !== 'string' || !s) return s;
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2];
+  if (!core || !/[a-zàèéìòù]/i.test(core)) return s;
+  if (memo.has(core)) { const v = memo.get(core); return v === core ? s : m[1] + v + m[3]; }
+  const v = traduci(core, 0);
+  if (memo.size > 4000) memo.clear();
+  memo.set(core, v);
+  return v === core ? s : m[1] + v + m[3];
+}
+function traduci(s, livello) {
+  if (Object.prototype.hasOwnProperty.call(DIZ, s)) return DIZ[s];
+  if (livello > 0 && Object.prototype.hasOwnProperty.call(PICCOLI, s)) return PICCOLI[s];
+  if (livello > 2) return s;
+  for (const [re, sost] of MODELLI_TESTO) {
+    const r = re.exec(s); if (!r) continue;
+    return sost.replace(/\$(\d)/g, (_, i) => traduci(r[+i] ?? '', livello + 1));
+  }
+  return s;
+}
+
+// ---------- osservatore della pagina ----------
+const SALTA = '.pdfViewer, [translate="no"], .editor-testo, [contenteditable], script, style, textarea';
+function salta(n) { const e = n.nodeType === 1 ? n : n.parentElement; return !e || !!e.closest(SALTA); }
+function testoNodo(n) { const v = n.nodeValue, w = t(v); if (w !== v) n.nodeValue = w; }
+function attributi(e) { for (const a of ATTRIBUTI) { const v = e.getAttribute(a); if (v) { const w = t(v); if (w !== v) e.setAttribute(a, w); } } }
+function percorri(radice) {
+  if (radice.nodeType === 3) { if (!salta(radice)) testoNodo(radice); return; }
+  if (radice.nodeType !== 1 || salta(radice)) return;
+  attributi(radice);
+  const w = document.createTreeWalker(radice, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => (n.nodeType === 1 && n.matches(SALTA) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  let n; while ((n = w.nextNode())) { if (n.nodeType === 3) testoNodo(n); else attributi(n); }
+}
+if (INGLESE && typeof document !== 'undefined') {
+  document.documentElement.lang = 'en';
+  percorri(document.documentElement);
+  new MutationObserver(lista => {
+    for (const m of lista) {
+      if (m.type === 'childList') { for (const n of m.addedNodes) percorri(n); }
+      else if (m.type === 'characterData') { if (!salta(m.target)) testoNodo(m.target); }
+      else if (m.type === 'attributes' && !salta(m.target)) { const v = m.target.getAttribute(m.attributeName); if (v) { const w = t(v); if (w !== v) m.target.setAttribute(m.attributeName, w); } }
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTI });
+}
+
+return { t };
 })();
 
 // ---- 25-interfaccia.js ----
@@ -969,10 +1370,10 @@ function interruttore(acceso, etichetta, cambia) {
 }
 function segmenti(opzioni, attuale, etichetta, cambia) {
   const g = el('div.segmenti', { role: 'radiogroup', 'aria-label': etichetta });
-  for (const [v, t] of opzioni) g.append(el('button', { type: 'button', role: 'radio', 'aria-checked': String(v === attuale), testo: t, onclick: () => {
-    for (const b of g.children) b.setAttribute('aria-checked', String(b.textContent === t));
+  for (const [v, t] of opzioni) { const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(v === attuale), testo: t, onclick: () => {
+    for (const x of g.children) x.setAttribute('aria-checked', String(x === b));   // 2.4: confronto sul pulsante, non sul testo (che in inglese cambia)
     cambia(v);
-  } }));
+  } }); g.append(b); }
   return g;
 }
 function errorePerUtente(e) {
@@ -1315,9 +1716,38 @@ __m["38-sfondi.js"] = await (async () => {
 // Sfondi e modelli dei fogli (2.3), puro: niente DOM, niente archivio.
 // Uno sfondo è un oggetto "spec"; lo stesso spec diventa il disegno nel PDF (flusso) e l'anteprima sullo schermo (disegna).
 // spec: { motivo, passo (mm), colore, spessore (punti), carta, margine, testata (mm), data, colonne, cornell, caselle, agenda, titolo }
+const { t } = __m["22-lingua.js"];
 const MM = 72 / 25.4;
-const FORMATI = { A4: [595.28, 841.89], A4o: [841.89, 595.28], A5: [419.53, 595.28], Letter: [612, 792], Quadrato: [595.28, 595.28] };
+const FORMATI = { A4: [595.28, 841.89], A4o: [841.89, 595.28], A5: [419.53, 595.28], A5o: [595.28, 419.53], A3: [841.89, 1190.55], A3o: [1190.55, 841.89],
+  Letter: [612, 792], Lettero: [792, 612], Quadrato: [595.28, 595.28] };
 const NOMI_FORMATI = [['A4', 'A4 verticale'], ['A4o', 'A4 orizzontale'], ['A5', 'A5'], ['Letter', 'Lettera'], ['Quadrato', 'Quadrato']];
+// 2.4: A3, orientamento per ogni formato e misure personalizzate, scritte come "mm:210x297" (larghezza x altezza in millimetri)
+const TAGLIE = [['A5', 'A5'], ['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Lettera'], ['Quadrato', 'Quadrato'], ['mm', 'Personalizzato']];
+const MISURA_MIN = 50;
+const MISURA_MAX = 1000;
+function formatoPersonale(w, h) { return 'mm:' + Math.round(w) + 'x' + Math.round(h); }
+function leggiFormato(f) {   // -> { taglia, verso, w, h } con w e h in millimetri
+  const m = /^mm:(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(String(f || ''));
+  if (m) { const w = +m[1], h = +m[2]; return { taglia: 'mm', verso: w > h ? 'o' : 'v', w, h }; }
+  const k = FORMATI[f] ? f : 'A4', o = k.endsWith('o') && k !== 'Quadrato', base = o ? k.slice(0, -1) : k, [pw, ph] = FORMATI[k];
+  return { taglia: base, verso: o ? 'o' : 'v', w: pw / MM, h: ph / MM };
+}
+function componiFormato(taglia, verso, w, h) {
+  if (taglia === 'mm') return formatoPersonale(w, h);
+  if (taglia === 'Quadrato') return 'Quadrato';
+  return verso === 'o' ? taglia + 'o' : taglia;
+}
+function misuraFormato(f) {   // in punti PDF
+  const m = /^mm:(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(String(f || ''));
+  if (m) { const w = Math.min(MISURA_MAX, Math.max(MISURA_MIN, +m[1])), h = Math.min(MISURA_MAX, Math.max(MISURA_MIN, +m[2])); return [Math.round(w * MM * 100) / 100, Math.round(h * MM * 100) / 100]; }
+  return FORMATI[f] || FORMATI.A4;
+}
+function nomeFormato(f) {
+  const x = leggiFormato(f);
+  if (x.taglia === 'mm') return t(String(Math.round(x.w)) + ' x ' + Math.round(x.h) + ' mm');
+  if (x.taglia === 'Quadrato') return t('Quadrato');
+  return t(x.taglia === 'Letter' ? 'Lettera' : x.taglia) + ' ' + t(x.verso === 'o' ? 'orizzontale' : 'verticale');
+}
 const MOTIVI = [['bianco', 'Vuoto'], ['puntini', 'Puntini'], ['righe', 'Righe'], ['quadretti', 'Quadretti'], ['isometrico', 'Isometrico'], ['pentagramma', 'Pentagramma']];
 const COLORI_SFONDO = [['#C9D1D3', 'Grigio'], ['#A9C4DE', 'Azzurro'], ['#E3B5AE', 'Rosa'], ['#B8D8CB', 'Verde'], ['#E6CF9E', 'Sabbia'], ['#5F7280', 'Ardesia']];
 const CARTE = [['#FFFFFF', 'Bianca'], ['#FBF6EA', 'Avorio'], ['#F3F6F7', 'Perla'], ['#22303B', 'Lavagna']];
@@ -1457,7 +1887,7 @@ function flusso(spec, L, A) {
     const perColore = new Map(); for (const p of f.punti) { if (!perColore.has(p[3])) perColore.set(p[3], []); perColore.get(p[3]).push(p); }
     for (const [col, lista] of perColore) { c += `${rgbPdf(col)} RG ${n2(lista[0][2] * 2)} w 1 J\n`; for (const [x, y] of lista) c += `${n2(x)} ${Y(y)} m ${n2(x)} ${Y(y)} l\n`; c += 'S\n'; }
   }
-  for (const [x, y, corpo, t, col] of f.testi) c += `BT ${rgbPdf(col)} rg /F1 ${n2(corpo)} Tf ${n2(x)} ${Y(y)} Td (${testoPdf(t)}) Tj ET\n`;
+  for (const [x, y, corpo, tx, col] of f.testi) c += `BT ${rgbPdf(col)} rg /F1 ${n2(corpo)} Tf ${n2(x)} ${Y(y)} Td (${testoPdf(t(tx))}) Tj ET\n`;
   return { flusso: c, testi: f.testi.length > 0 };
 }
 
@@ -1470,11 +1900,11 @@ function disegna(ctx, spec, L, A, k = 1) {
   for (const [x0, y0, x1, y1, w, col] of f.linee) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(w, 0.6 / k); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
   for (const [x, y, w, h, lw, col] of f.rett) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(lw, 0.6 / k); ctx.strokeRect(x, y, w, h); }
   for (const [x, y, r, col] of f.punti) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, Math.max(r, 0.7 / k), 0, Math.PI * 2); ctx.fill(); }
-  for (const [x, y, corpo, t, col] of f.testi) { ctx.fillStyle = col; ctx.font = corpo + 'px Helvetica, Arial, sans-serif'; ctx.fillText(t, x, y); }
+  for (const [x, y, corpo, tx, col] of f.testi) { ctx.fillStyle = col; ctx.font = corpo + 'px Helvetica, Arial, sans-serif'; ctx.fillText(t(tx), x, y); }
   ctx.restore();
 }
 
-return { MM, FORMATI, NOMI_FORMATI, MOTIVI, COLORI_SFONDO, CARTE, MODELLI, sfondoDi, nomeSfondo, GIORNI, forme, testoPdf, WIN, flusso, disegna };
+return { MM, FORMATI, NOMI_FORMATI, TAGLIE, MISURA_MIN, MISURA_MAX, formatoPersonale, leggiFormato, componiFormato, misuraFormato, nomeFormato, MOTIVI, COLORI_SFONDO, CARTE, MODELLI, sfondoDi, nomeSfondo, GIORNI, forme, testoPdf, WIN, flusso, disegna };
 })();
 
 // ---- 40-pdf.js ----
@@ -2240,13 +2670,13 @@ return { ESTENSIONI, TIPI_ACCETTATI, NOMI_FORMATO, senzaEstensione, riconosci, c
 // ---- 50-libreria.js ----
 __m["50-libreria.js"] = await (async () => {
 // Libreria: viste, cartelle, importazione, menu del documento, Cestino, ricerca, ordinamento.
-const { $, el, id: nuovoId, data, peso, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, stretta, scarica, sha16, PESO_MASSIMO, GIORNO, dataFile } = __m["20-base.js"];
+const { $, el, id: nuovoId, data, peso, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, stretta, scarica, sha16, PESO_MASSIMO, GIORNO, dataFile, INGLESE, MESI } = __m["20-base.js"];
 const { icona, marchio, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga, apriLivello, ICONE_CARTELLA, segmenti } = __m["25-interfaccia.js"];
 const { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta, tutteImpostazioni } = __m["30-archivio.js"];
 const { potaLapidi } = __m["37-unione.js"];
 const { apriDocumento, miniatura, scomponiBlob, fileDi } = __m["40-pdf.js"];
 const { pdfVuoto } = __m["41-vuoto.js"];
-const { FORMATI, sfondoDi } = __m["38-sfondi.js"];
+const { misuraFormato, sfondoDi } = __m["38-sfondi.js"];
 const { riconosci, convertiInPdf, senzaEstensione, TIPI_ACCETTATI, NOMI_FORMATO } = __m["45-converti.js"];
 
 const COLORI_CARTELLA = [
@@ -2482,10 +2912,10 @@ function scegliFile(opz = {}) {
 }
 async function nuovoVuoto(stile, formato) {
   stile = stile || L.imp.sfondoNuovo || 'righe'; formato = formato || L.imp.formatoNuovo || 'A4';
-  const misura = FORMATI[formato] || FORMATI.A4, spec = sfondoDi(stile);
+  const misura = misuraFormato(formato), spec = sfondoDi(stile);
   const bytes = pdfVuoto(1, spec, misura), base = new Blob([bytes], { type: 'application/pdf' });
-  const d = new Date(), MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-  const s = await salvaNuovo(base, { nome: 'Appunti del ' + d.getDate() + ' ' + MESI[d.getMonth()], cartella: L.vista === 'cartella' ? L.cartella : null, origine: 'vuoto', stile: spec, sfondi: [spec] });
+  const d = new Date();
+  const s = await salvaNuovo(base, { nome: (INGLESE ? 'Notes, ' : 'Appunti del ') + d.getDate() + ' ' + MESI[d.getMonth()], cartella: L.vista === 'cartella' ? L.cartella : null, origine: 'vuoto', stile: spec, sfondi: [spec] });
   if (!s) return;
   L.apriInScrittura = s.id;
   vai('#doc-' + s.id);
@@ -2495,7 +2925,7 @@ async function apriProva() {
     const r = await fetch('esempi/prova.pdf');
     if (!r.ok) throw new Error('rete');
     const b = await r.blob();
-    const [s] = await importa([new File([b], 'Documento di prova.pdf', { type: 'application/pdf' })], { cartella: null });
+    const [s] = await importa([new File([b], INGLESE ? 'Sample document.pdf' : 'Documento di prova.pdf', { type: 'application/pdf' })], { cartella: null });
     if (s) vai('#doc-' + s.id);
   } catch { avviso('Il documento di prova non è disponibile in questo momento.'); }
 }
@@ -2575,7 +3005,7 @@ function esploraCartelle({ titolo = 'Sposta in una cartella', escludi = new Set(
         qui ? bottoneIcona('indietro', 'Cartella superiore', () => { qui = cartellaViva(qui)?.genitore || null; disegna(); }) : el('span.esplora-radice', null, icona('documenti')),
         el('span.esplora-percorso', { testo: ['Tutti i documenti', ...perc.map(c => c.nome)].join(' / ') }));
       const lista = el('div.esplora-lista', { role: 'list' }, figlie.map(c => el('button.esplora-voce', { type: 'button', role: 'listitem', disabled: escludi.has(c.id), onclick: () => { qui = c.id; disegna(); } },
-        el('span.icona-cartella', { style: { background: colore(c.colore).tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }),
+        el('span.icona-cartella', { style: { background: colore(c.colore).tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }),
         el('span.mono', { testo: String(docsIn(c.id).length) }), icona('avanti'))));
       if (!figlie.length) lista.append(el('p.esplora-vuoto', { testo: 'Nessuna sottocartella.' }));
       lista.append(el('button.esplora-voce.nuova', { type: 'button', onclick: async () => { const c = await nuovaCartella(qui); if (c) { qui = c.id; disegna(); } } },
@@ -2605,7 +3035,7 @@ async function preferito(s) { s.preferito = !s.preferito; await salvaScheda(s); 
 async function duplica(s) {
   const base = await leggi('basi', s.id), segni = await segniDi(s.id), mini = await leggi('miniature', s.id);
   const idd = nuovoId(), ora = Date.now();
-  const n = { ...s, id: idd, nome: s.nome + ' (copia)', creato: ora, modificato: ora, aperto: ora, pagina: 1, preferito: false, eliminato: null, rimosso: null };
+  const n = { ...s, id: idd, nome: s.nome + (INGLESE ? ' (copy)' : ' (copia)'), creato: ora, modificato: ora, aperto: ora, pagina: 1, preferito: false, eliminato: null, rimosso: null };
   const op = [{ archivio: 'documenti', valore: n }, { archivio: 'basi', valore: base, chiave: idd }];
   if (mini) op.push({ archivio: 'miniature', valore: mini, chiave: idd });
   for (const x of segni) op.push({ archivio: 'segni', valore: { ...x, doc: idd, chiave: idd + ':' + x.id } });
@@ -2740,7 +3170,7 @@ function seguiSelezione() {
 }
 async function unisciSelezione() {
   const { docs } = elementiScelti(); if (docs.length < 2) return;
-  const sc = await ordinaElementi(docs.map(d => ({ doc: d, nome: d.nome, sotto: (d.pagine ?? '-') + ' pag.', pagine: d.pagine || 0 })), { titolo: 'Unisci ' + docs.length + ' documenti', soloUnisci: true, nome: docs[0].nome + ' e altri', ok: 'Unisci' });
+  const sc = await ordinaElementi(docs.map(d => ({ doc: d, nome: d.nome, sotto: (d.pagine ?? '-') + ' pag.', pagine: d.pagine || 0 })), { titolo: 'Unisci ' + docs.length + ' documenti', soloUnisci: true, nome: docs[0].nome + (INGLESE ? ' and more' : ' e altri'), ok: 'Unisci' });
   if (!sc) return;
   const attesa = avviso('Unisco ' + sc.voci.length + ' documenti', { durata: 120000 });
   try {
@@ -2926,7 +3356,7 @@ function segnoScelto(k) { return L.sel.has(k) ? el('span.spunta', { 'aria-hidden
 function schedaGriglia(d, conCartella) {
   const k = chiaveDoc(d); L.ordine.push(k);
   const apri = el('button.apri', { type: 'button', onclick: e => clicElemento(e, k, () => apriDoc(d)), 'aria-label': d.nome + (d.eliminato ? ', nel cestino' : ''), 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null },
-    boxMiniatura(d), el('span.nome', { testo: d.nome }), rigaMeta(d, conCartella));
+    boxMiniatura(d), el('span.nome', { testo: d.nome, translate: 'no' }), rigaMeta(d, conCartella));
   const puntini = L.modoSel ? null : bottoneIcona('puntini', 'Azioni per ' + d.nome, e => menuDocumento(d, e.currentTarget), 'bi puntini');
   const s = el('div.scheda' + (L.sel.has(k) ? '.scelto' : ''), null, apri, segnoScelto(k), puntini);
   premiEScegli(apri, k);
@@ -2935,7 +3365,7 @@ function schedaGriglia(d, conCartella) {
 }
 function rigaElenco(d, conCartella) {
   const k = chiaveDoc(d); L.ordine.push(k);
-  const apri = el('button.apri', { type: 'button', onclick: e => clicElemento(e, k, () => apriDoc(d)), 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null }, boxMiniatura(d), el('span.testi', null, el('span.nome', { testo: d.nome }), rigaMeta(d, conCartella)));
+  const apri = el('button.apri', { type: 'button', onclick: e => clicElemento(e, k, () => apriDoc(d)), 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null }, boxMiniatura(d), el('span.testi', null, el('span.nome', { testo: d.nome, translate: 'no' }), rigaMeta(d, conCartella)));
   const puntini = L.modoSel ? null : bottoneIcona('puntini', 'Azioni per ' + d.nome, e => menuDocumento(d, e.currentTarget));
   premiEScegli(apri, k);
   const r = el('div.riga-doc' + (L.sel.has(k) ? '.scelto' : ''), null, segnoScelto(k), apri, puntini);
@@ -2972,7 +3402,7 @@ function pannello() {
     for (const c of figlieDi(idc)) {
       const t = colore(c.colore);
       const b = el('button.voce', { type: 'button', 'aria-current': L.vista === 'cartella' && L.cartella === c.id ? 'page' : null, style: { paddingLeft: (14 + Math.min(livello, 4) * 16) + 'px' }, onclick: () => vai('#cartella-' + c.id) },
-        el('span.ico-pannello', { style: { color: t.colore } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }), el('span.conta', { testo: String(docsIn(c.id).length) }));
+        el('span.ico-pannello', { style: { color: t.colore } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.conta', { testo: String(docsIn(c.id).length) }));
       pressioneLunga(b, () => menuCartella(c, b));
       bersaglio(b, c.id);
       p.append(b); giro(c.id, livello + 1);
@@ -3062,7 +3492,7 @@ function mostraLibreria() {
         const t = colore(c.colore);
         const k = chiaveCartella(c); L.ordine.push(k);
         const b = el('button.riga-cartella' + (L.sel.has(k) ? '.scelto' : ''), { type: 'button', style: { paddingLeft: (4 + Math.min(livello, 4) * 20) + 'px' }, 'aria-pressed': L.modoSel ? String(L.sel.has(k)) : null, onclick: e => clicElemento(e, k, () => vai('#cartella-' + c.id)) },
-          segnoScelto(k), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome }), el('span.mono', { testo: String(docsIn(c.id).length) }));
+          segnoScelto(k), el('span.icona-cartella', { style: { background: t.tinta, color: '#0E1D2A' } }, iconaDi(c)), el('span.etichetta', { testo: c.nome, translate: 'no' }), el('span.mono', { testo: String(docsIn(c.id).length) }));
         premiEScegli(b, k); bersaglio(b, c.id); lista.append(b); giro(c.id, livello + 1); } };
       giro(null, 0);
       lista.append(el('button.riga-cartella', { type: 'button', onclick: () => nuovaCartella(null) }, el('span.icona-cartella', { style: { background: 'var(--carta)' } }, icona('nuovaCartella')), el('span.etichetta', { testo: 'Nuova cartella' })));
@@ -3109,7 +3539,7 @@ __m["55-fogli.js"] = await (async () => {
 // modelli personali riutilizzabili, nuovo documento vuoto. Il disegno vero sta in 38-sfondi.js; qui solo l'interfaccia.
 const { el, emetti, ascolta, numero, id: nuovoId } = __m["20-base.js"];
 const { icona, foglio, avviso, segmenti, interruttore, chiedi, conferma } = __m["25-interfaccia.js"];
-const { MODELLI, MOTIVI, COLORI_SFONDO, CARTE, FORMATI, NOMI_FORMATI, sfondoDi, disegna, nomeSfondo } = __m["38-sfondi.js"];
+const { MODELLI, MOTIVI, COLORI_SFONDO, CARTE, TAGLIE, MISURA_MIN, MISURA_MAX, leggiFormato, componiFormato, misuraFormato, sfondoDi, disegna, nomeSfondo } = __m["38-sfondi.js"];
 const { L, impostaL, nuovoVuoto } = __m["50-libreria.js"];
 
 const modelliUtente = () => (L.imp.modelli || []).filter(m => m && m.id);
@@ -3119,7 +3549,7 @@ const pulisci = s => { const o = sfondoDi(s); delete o.predefinito; return o; };
 
 // piccola tela con l'anteprima del foglio
 function anteprima(spec, larghezza = 72, formato = 'A4', classe = 'anteprima-foglio') {
-  const [L_, A_] = FORMATI[formato] || FORMATI.A4, d = Math.min(2, devicePixelRatio || 1), k = larghezza / L_;
+  const [L_, A_] = misuraFormato(formato), d = Math.min(2, devicePixelRatio || 1), k = larghezza / L_;
   const c = el('canvas.' + classe, { 'aria-hidden': 'true', width: Math.round(larghezza * d), height: Math.round(A_ * k * d), style: { width: larghezza + 'px', height: Math.round(A_ * k) + 'px' } });
   disegna(c.getContext('2d'), spec, L_, A_, k * d);
   return c;
@@ -3168,10 +3598,24 @@ function scegliSfondo({ titolo = 'Sfondo del foglio', sotto, attuale, formato: f
         fila('Colonna Cornell', interruttore(!!spec.cornell, 'Colonna Cornell', v => cambia('cornell', v))));
     };
     const aggiorna = () => { ridisegnaAnteprima(); disegnaTessere(); disegnaControlli(); };
+    // 2.4: formato in tre parti: taglia (A5, A4, A3, Lettera, Quadrato, Personalizzato), orientamento, misure in millimetri
+    function sceltaFormato() {
+      const f = leggiFormato(formato), stato = { taglia: f.taglia, verso: f.verso, w: Math.round(f.w), h: Math.round(f.h) };
+      const scatola = el('div.scelta-formato');
+      const componi = () => { formato = componiFormato(stato.taglia, stato.verso, stato.w, stato.h); ridisegnaAnteprima(); };
+      const misura = (chiave, etichetta) => el('input.campo', { type: 'number', inputmode: 'numeric', min: MISURA_MIN, max: MISURA_MAX, step: 1, value: stato[chiave], 'aria-label': etichetta,
+        oninput: e => { const v = +e.target.value; if (v >= MISURA_MIN && v <= MISURA_MAX) { stato[chiave] = v; componi(); } } });
+      const disegnaF = () => scatola.replaceChildren(...[
+        fila('Formato', segmenti(TAGLIE, stato.taglia, 'Formato', v => { stato.taglia = v; componi(); disegnaF(); })),
+        stato.taglia === 'Quadrato' || stato.taglia === 'mm' ? null : fila('Orientamento', segmenti([['v', 'Verticale'], ['o', 'Orizzontale']], stato.verso, 'Orientamento', v => { stato.verso = v; componi(); })),
+        stato.taglia === 'mm' ? fila('Misure da 50 a 1000 mm', el('span.misure-formato', null, misura('w', 'Larghezza in millimetri'), el('span', { testo: 'x' }), misura('h', 'Altezza in millimetri'), el('small', { testo: 'mm' }))) : null].filter(Boolean));
+      disegnaF();
+      return scatola;
+    }
     const apri = el('button.btn.piccolo.personalizza', { type: 'button', onclick: () => { aperta = !aperta; apri.setAttribute('aria-expanded', String(aperta)); disegnaControlli(); } }, icona('ingranaggio'), 'Personalizza');
     apri.setAttribute('aria-expanded', String(aperta));
     const extra = el('div.extra-sfondo', null,
-      conFormato ? fila('Formato', segmenti(NOMI_FORMATI, formato, 'Formato', v => { formato = v; ridisegnaAnteprima(); })) : null,
+      conFormato ? sceltaFormato() : null,
       conQuante ? fila('Quante pagine', segmenti([[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']], quante, 'Quante pagine', v => { quante = v; })) : null,
       conAmbito ? fila('Applica a', segmenti([['pagina', 'Questa pagina'], ['tutto', 'Tutto il documento']], ambito, 'Applica a', v => { ambito = v; })) : null);
     corpo.append(el('div.testa-sfondo', null, grande, el('div.lato-sfondo', null, extra, soloModello ? null : apri)), soloModello ? null : tessere, controlli);
@@ -3256,14 +3700,14 @@ async function schermoIntero(acceso = !D.intero) {
   if (!D.radice) return;
   D.intero = acceso;
   D.radice.classList.toggle('intero', acceso);
-  const b = D.radice.querySelector('.esci-intero'); if (b) b.hidden = !acceso;
+  for (const b of D.radice.querySelectorAll('.esci-intero, .indicatore-intero')) b.hidden = !acceso;
   try {
     if (acceso && !document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     if (!acceso && document.fullscreenElement) await document.exitFullscreen();
   } catch { /* il browser non lo concede: resta la vista senza barre */ }
   emetti('documento:intero', acceso);
 }
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && D.intero) { D.intero = false; D.radice?.classList.remove('intero'); const b = D.radice?.querySelector('.esci-intero'); if (b) b.hidden = true; } });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && D.intero) { D.intero = false; D.radice?.classList.remove('intero'); for (const b of D.radice?.querySelectorAll('.esci-intero, .indicatore-intero') || []) b.hidden = true; } });
 
 const MIN = 0.5, MAX = 5;
 const stratoLettura = () => D.stato === 'lettura';
@@ -3275,10 +3719,97 @@ function mostraSalvataggio(salvando) {
 }
 
 function aggiornaIndicatore() {
-  const b = D.radice?.querySelector('.indicatore'); if (!b || !D.v) return;
+  if (!D.radice || !D.v) return;
   const n = D.v.currentPageNumber, t = D.doc?.numPages ?? '-';
-  b.textContent = n + ' / ' + t; b.setAttribute('aria-label', 'Pagina ' + n + ' di ' + t + ', vai alla pagina');
+  for (const b of D.radice.querySelectorAll('.indicatore, .indicatore-intero')) { b.textContent = n + ' / ' + t; b.setAttribute('aria-label', 'Pagina ' + n + ' di ' + t + ', scorri le pagine'); }
+  scorri?.aggiorna(n);
 }
+
+// ---------- 2.4: barra per scorrere le pagine ----------
+// Si apre toccando il numero di pagina (in alto, o in schermo intero il numero accanto al pulsante per uscire).
+// Mostra tutte le pagine in fila, con un punto su quelle che hanno segni: trascinando il dito si passa subito alla pagina
+// sotto il dito, con l'anteprima. Si chiude al primo tocco fuori dalla barra (sulla pagina o su un altro pulsante), con Esc o Indietro.
+let scorri = null;
+const anteprime = new Map();
+async function anteprimaPagina(n) {
+  if (anteprime.has(n)) return anteprime.get(n);
+  const p = (async () => {
+    const doc = D.doc; if (!doc) return null;
+    const pg = await doc.getPage(n), v0 = pg.getViewport({ scale: 1 }), k = 84 / v0.width, d = Math.min(2, devicePixelRatio || 1);
+    const vp = pg.getViewport({ scale: k * d }), c = el('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height), style: { width: Math.ceil(vp.width / d) + 'px', height: Math.ceil(vp.height / d) + 'px' } });
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    return c;
+  })().catch(() => null);
+  anteprime.set(n, p);
+  if (anteprime.size > 60) anteprime.delete(anteprime.keys().next().value);
+  return p;
+}
+function chiudiScorri() { if (!scorri) return false; scorri.chiudi(); return true; }
+function apriScorri() {
+  if (!D.doc || !D.v || !D.radice) return;
+  if (scorri) { scorri.chiudi(); return; }
+  chiudiCerca();
+  const tot = D.doc.numPages, conSegni = new Set(D.segni.filter(x => !x.eliminato).map(x => x.pagina));
+  const binario = el('div.binario', { role: 'slider', tabindex: '0', 'aria-label': 'Trascina per scorrere le pagine', 'aria-valuemin': '1', 'aria-valuemax': String(tot) });
+  const fila = el('div.fila-pagine' + (tot > 160 ? '.fitta' : ''));
+  if (tot <= 160) for (let i = 0; i < tot; i++) fila.append(el('span.tacca' + (conSegni.has(i) ? '.segnata' : '')));
+  else for (const i of conSegni) fila.append(el('span.punto-segni', { style: { left: ((i + 0.5) / tot * 100) + '%' } }));
+  const cursore = el('span.cursore-pagine', { 'aria-hidden': 'true' });
+  const bolla = el('div.bolla-pagina', { 'aria-hidden': 'true', hidden: true }, el('div.bolla-anteprima'), el('span.bolla-numero'));
+  binario.append(fila, cursore, bolla);
+  const numero_ = el('span.scorri-numero', { 'aria-hidden': 'true' });
+  const barra = el('div.barra-scorri', { role: 'group', 'aria-label': 'Barra delle pagine' }, numero_, binario,
+    bottoneIcona('vai', 'Vai alla pagina', () => { chiudiScorri(); vaiAPagina(); }), bottoneIcona('chiudi', 'Chiudi la barra delle pagine', () => chiudiScorri()));
+  D.radice.querySelector('.zona').append(barra);
+  let attuale = D.v.currentPageNumber, trascina = null, rafPag = 0, voluta = attuale, richiesta = 0;
+  const frazione = n => (tot === 1 ? 0.5 : (n - 1) / (tot - 1));
+  const mostra = n => {
+    attuale = n; numero_.textContent = n + ' / ' + tot;
+    binario.setAttribute('aria-valuenow', String(n)); binario.setAttribute('aria-valuetext', 'Pagina ' + n + ' di ' + tot);
+    cursore.style.left = (frazione(n) * 100) + '%';
+    if (tot <= 160) { fila.querySelector('.qui')?.classList.remove('qui'); fila.children[n - 1]?.classList.add('qui'); }
+  };
+  const anteprimaDi = n => {
+    bolla.style.left = (frazione(n) * 100) + '%'; bolla.querySelector('.bolla-numero').textContent = 'Pagina ' + n;
+    const r = ++richiesta;
+    anteprimaPagina(n).then(c => { if (r !== richiesta || !c) return; bolla.querySelector('.bolla-anteprima').replaceChildren(c.cloneNode ? copiaTela(c) : c); });
+  };
+  const vaiA = n => {
+    n = limita(n, 1, tot); if (n === attuale && n === voluta) return;
+    mostra(n); voluta = n;
+    if (!rafPag) rafPag = requestAnimationFrame(() => { rafPag = 0; if (D.v && D.v.currentPageNumber !== voluta) D.v.currentPageNumber = voluta; });
+  };
+  const daPunto = x => { const r = binario.getBoundingClientRect(); return Math.round(limita((x - r.left) / Math.max(1, r.width), 0, 1) * (tot - 1)) + 1; };
+  binario.addEventListener('pointerdown', e => {
+    e.preventDefault(); trascina = e.pointerId; try { binario.setPointerCapture(e.pointerId); } catch {}
+    binario.classList.add('attivo'); bolla.hidden = false;
+    const n = daPunto(e.clientX); vaiA(n); anteprimaDi(n);
+  });
+  binario.addEventListener('pointermove', e => { if (trascina !== e.pointerId) return; e.preventDefault(); const n = daPunto(e.clientX); if (n !== attuale) { vaiA(n); anteprimaDi(n); } });
+  const lascia = e => { if (trascina !== e.pointerId) return; trascina = null; binario.classList.remove('attivo'); bolla.hidden = true; };
+  binario.addEventListener('pointerup', lascia); binario.addEventListener('pointercancel', lascia);
+  binario.addEventListener('keydown', e => {
+    const passi = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: 10, PageUp: -10 };
+    if (e.key in passi) { e.preventDefault(); vaiA(attuale + passi[e.key]); }
+    else if (e.key === 'Home') { e.preventDefault(); vaiA(1); } else if (e.key === 'End') { e.preventDefault(); vaiA(tot); }
+    else if (e.key === 'Escape') { e.preventDefault(); chiudiScorri(); }
+  });
+  const fuori = e => { if (!barra.contains(e.target) && !e.target.closest?.('.indicatore, .indicatore-intero')) chiudiScorri(); };
+  let chiuso = false;
+  const chiusura = () => {
+    if (chiuso) return; chiuso = true;
+    document.removeEventListener('pointerdown', fuori, true);
+    cancelAnimationFrame(rafPag); barra.remove(); scorri = null;
+    for (const b of D.radice?.querySelectorAll('.indicatore, .indicatore-intero') || []) b.setAttribute('aria-expanded', 'false');
+  };
+  const chiudiLivello = apriLivello(chiusura);
+  scorri = { chiudi: () => { chiudiLivello(); chiusura(); }, aggiorna: n => { if (trascina === null && n !== attuale) { voluta = n; mostra(n); } } };
+  for (const b of D.radice.querySelectorAll('.indicatore, .indicatore-intero')) b.setAttribute('aria-expanded', 'true');
+  setTimeout(() => document.addEventListener('pointerdown', fuori, true), 0);
+  mostra(attuale);
+  binario.focus({ preventScroll: true });
+}
+function copiaTela(c) { const n = el('canvas', { width: c.width, height: c.height, style: { width: c.style.width, height: c.style.height } }); n.getContext('2d').drawImage(c, 0, 0); return n; }
 const salvaPosizione = rimanda(async () => {
   const s = D.scheda; if (!s || !D.v) return;
   s.pagina = D.v.currentPageNumber; s.aperto = Date.now();
@@ -3297,6 +3828,7 @@ async function vaiAPagina() {
 let barraCerca = null;
 function cerca() {
   if (!D.doc) return;
+  chiudiScorri();
   if (barraCerca) { barraCerca.querySelector('input').focus(); barraCerca.querySelector('input').select(); return; }
   const campo = el('input', { type: 'search', placeholder: 'Cerca nel testo', 'aria-label': 'Cerca nel testo', enterkeyhint: 'search' });
   const esito = el('span.esito', { role: 'status' });
@@ -3410,7 +3942,7 @@ function tasti(e) {
   if (ctrl && (e.key === '+' || e.key === '=')) { e.preventDefault(); ingrandisci(1.1); return; }
   if (ctrl && e.key === '-') { e.preventDefault(); ingrandisci(1 / 1.1); return; }
   if (D.strumenti?.tasto?.(e)) return;
-  if (e.key === 'Escape') { if (chiudiCerca()) { e.preventDefault(); return; } if (D.intero) { e.preventDefault(); schermoIntero(false); return; } }
+  if (e.key === 'Escape') { if (chiudiScorri() || chiudiCerca()) { e.preventDefault(); return; } if (D.intero) { e.preventDefault(); schermoIntero(false); return; } }
   if (e.key === 'F11' || ((e.key === 'f' || e.key === 'F') && D.stato === 'lettura' && !ctrl && !e.altKey)) { e.preventDefault(); schermoIntero(); return; }
   if (ctrl || e.altKey) return;
   const c = D.contenitore, h = c.clientHeight;
@@ -3428,7 +3960,8 @@ function menuAperto(ancora) {
   const s = D.scheda;
   menu(ancora, [
     { testo: 'Cerca nel testo', icona: 'lente', fai: cerca },
-    { testo: 'Vai alla pagina', icona: 'vai', valore: D.v ? D.v.currentPageNumber + ' di ' + D.doc.numPages : '', fai: vaiAPagina },
+    { testo: 'Vai alla pagina', icona: 'vai', valore: D.v ? D.v.currentPageNumber + ' / ' + D.doc.numPages : '', fai: vaiAPagina },
+    { testo: 'Scorri le pagine', icona: 'pagine', fai: apriScorri },
     { testo: 'Pagine', icona: 'pagine', fai: () => emetti('azione:pagine') },
     { testo: 'Aggiungi pagine o documenti', icona: 'inserisci', fai: () => emetti('azione:inserisci', { dopo: (D.v?.currentPageNumber || 1) - 1 }) },
     { testo: 'Sfondo del foglio', icona: 'sfondo', fai: () => emetti('azione:sfondo') },
@@ -3462,16 +3995,17 @@ async function apri(idd, { ricarica = false } = {}) {
   const contenitore = el('div.visore.lettura', { tabindex: '-1' }, el('div.pdfViewer'));
   const scriviBtn = el('button.tondo.scrivi', { type: 'button', 'aria-label': 'Scrivi', title: 'Scrivi', hidden: true, onclick: () => impostaStato('scrittura', { daUtente: true }) }, icona('penna'));   // compare a documento pronto
   const zona = el('div.zona', null, contenitore, scriviBtn, el('div.copertura', { testo: 'Apro il documento' }));
-  const titoli = el('button.titoli', { type: 'button', title: 'Rinomina', onclick: rinominaAperto }, el('span.titolo', { testo: s.nome }), el('span.salvataggio'));
+  const titoli = el('button.titoli', { type: 'button', title: 'Rinomina', onclick: rinominaAperto }, el('span.titolo', { testo: s.nome, translate: 'no' }), el('span.salvataggio'));
   const puntini = bottoneIcona('puntini', 'Altre azioni', e => menuAperto(e.currentTarget));
   const testa = el('header.testa-doc', null,
     bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), titoli,
-    el('button.indicatore', { type: 'button', onclick: vaiAPagina, testo: '- / -' }),
+    el('button.indicatore', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false' }),
     bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
   const esciIntero = el('button.esci-intero', { type: 'button', 'aria-label': 'Esci dallo schermo intero', title: 'Esci dallo schermo intero (Esc)', hidden: true, onclick: () => schermoIntero(false) }, icona('finestra'));
-  zona.append(esciIntero);
+  const indicatoreIntero = el('button.indicatore-intero', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false', hidden: true });
+  zona.append(esciIntero, indicatoreIntero);
   D.radice = el('div.documento' + (D.intero ? '.intero' : ''), null, testa, zona);
-  if (D.intero) esciIntero.hidden = false;
+  if (D.intero) esciIntero.hidden = indicatoreIntero.hidden = false;
   D.contenitore = contenitore;
   $('#app').replaceChildren(D.radice);
   document.title = s.nome + ' - plico';
@@ -3507,7 +4041,22 @@ async function apri(idd, { ricarica = false } = {}) {
     zona.querySelector('.copertura')?.remove();
   });
   D.bus.on('pagechanging', () => { aggiornaIndicatore(); salvaPosizione(); });
-  new ResizeObserver(() => { const v = D.v; if (v && ['auto', 'page-width', 'page-fit'].includes(v.currentScaleValue)) v.currentScaleValue = v.currentScaleValue; }).observe(contenitore);
+  // 2.4: si riadatta la misura solo se cambia la larghezza (o, per "pagina intera", anche l'altezza). Entrando e uscendo dallo
+  // schermo intero, e quando le barre di sistema compaiono, cambia quasi sempre solo l'altezza: prima ogni volta pdf.js
+  // ridisegnava tutte le pagine e le tele dei segni, e si vedevano dei lampi.
+  let misura = { w: contenitore.clientWidth, h: contenitore.clientHeight }, rafMisura = 0;
+  new ResizeObserver(() => {
+    if (rafMisura) return;
+    rafMisura = requestAnimationFrame(() => {
+      rafMisura = 0;
+      const v = D.v, w = contenitore.clientWidth, h = contenitore.clientHeight;
+      if (!v || !w || !h) return;
+      const cambiaW = Math.abs(w - misura.w) > 1, cambiaH = Math.abs(h - misura.h) > 1;
+      misura = { w, h };
+      if (!cambiaW && !(cambiaH && v.currentScaleValue === 'page-fit')) return;
+      if (['auto', 'page-width', 'page-fit'].includes(v.currentScaleValue)) v.currentScaleValue = v.currentScaleValue;
+    });
+  }).observe(contenitore);
   D.bus.on('updatefindmatchescount', esitoRicerca);
   D.bus.on('updatefindcontrolstate', esitoRicerca);
   D.bus.on('pagerendered', e => D.strumenti?.paginaPronta(e));
@@ -3533,7 +4082,7 @@ async function apri(idd, { ricarica = false } = {}) {
 async function chiudi({ silenzioso = false } = {}) {
   if (!D.aperto && !D.compito) return;
   const s = D.scheda, password = D.password;
-  chiudiCerca();
+  chiudiCerca(); chiudiScorri(); anteprime.clear();
   if (guardiaDoc && !silenzioso) { const g = guardiaDoc; guardiaDoc = null; g(); }   // ricaricando, la guardia resta
   if (D.intero && !silenzioso) await schermoIntero(false);
   try { await D.strumenti?.chiudi(); } catch (e) { console.error(e); }
@@ -3552,7 +4101,7 @@ ascolta('libreria:cambiata', ({ doc } = {}) => {   // un cambio dalla sincronizz
   if (D.aperto && doc === D.scheda?.id && D.radice) { const t = D.radice.querySelector('.titolo'); if (t) t.textContent = D.scheda.nome; }
 });
 
-return { D, schermoIntero, stratoLettura, vistaPagina, mostraSalvataggio, vaiAPagina, cerca, chiudiCerca, impostaStato, ingrandisci, toccoDoppio, apri, chiudi };
+return { D, schermoIntero, stratoLettura, vistaPagina, mostraSalvataggio, chiudiScorri, apriScorri, vaiAPagina, cerca, chiudiCerca, impostaStato, ingrandisci, toccoDoppio, apri, chiudi };
 })();
 
 // ---- 65-scrittura.js ----
@@ -3587,7 +4136,7 @@ const SPIEGA = {
 const nomeColore = h => [...COLORI_PENNA, ...COLORI_EVID].find(c => c[0] === h)?.[1] || h;
 const EXTRA = {};   // strumenti registrati da 66-strumenti.js: testo, seleziona, evidenziaTesto, inserisci
 
-const S = { attivo: false, tele: new Map(), viva: null, cv: null, zona: null, barra: null, opzioni: null, tratto: null, puntatori: new Map(),
+const S = { volo: null, attivo: false, tele: new Map(), viva: null, cv: null, zona: null, barra: null, opzioni: null, tratto: null, puntatori: new Map(),
   ultimaPenna: -1e9, pennaGiu: false, fatti: [], rifatti: [], daSalvare: new Map(), gesto: null, mano: null, inerzia: 0, errore: null, tastoSospeso: false, gommaAlternata: false };
 
 // ---------- impostazioni degli strumenti ----------
@@ -3603,18 +4152,20 @@ async function scegliStrumento(n) {
 }
 async function scegliColore(hex) {
   if (strumento() === 'gomma') await impostaL('strumento', 'penna');
-  if (EXTRA[strumento()]?.colore?.(hex)) { disegnaBarra(); if (S.opzioni) apriOpzioni(); return; }
+  if (EXTRA[strumento()]?.colore?.(hex)) { disegnaBarra(); chiudiOpzioni(); return; }
   const k = chiaveColore(), c = colori(), r = recenti();
   c[k] = hex; r[k] = [hex, ...(r[k] || []).filter(x => x !== hex)].slice(0, 3);
   await impostaL('colori', c); await impostaL('coloriRecenti', r);
   EXTRA[strumento()]?.cambiato?.();
-  disegnaBarra(); if (S.opzioni) apriOpzioni();
+  disegnaBarra(); chiudiOpzioni();   // 2.4: la tavolozza sparisce appena scelto
 }
-async function scegliSpessore(v) { const k = chiaveColore(), s = spessori(); s[k === 'evidenziatore' ? 'evidenziatore' : 'penna'] = v; await impostaL('spessori', s); disegnaBarra(); if (S.opzioni) apriOpzioni(); }
+async function scegliSpessore(v) { const k = chiaveColore(), s = spessori(); s[k === 'evidenziatore' ? 'evidenziatore' : 'penna'] = v; await impostaL('spessori', s); disegnaBarra(); chiudiOpzioni(); }
 
 // ---------- tele (punti 135-137, 135b; revisione 3: solo le pagine in vista) ----------
 // al massimo 3 pagine con le tele e 8 milioni di pixel per tela: sul tablet la memoria grafica resta sotto i 100 MB circa
-const MAX_PIXEL = 8388608, MAX_PAGINE = 3;
+// 2.4: fino a 6 pagine in vista (schermo intero, pagine rimpicciolite): con 3 le tele della quarta pagina visibile si
+// liberavano e si ricreavano a ogni scorrimento, e i segni lampeggiavano. Su tablet e telefono 4 milioni di pixel per tela.
+const MAX_PIXEL = matchMedia('(pointer: coarse)').matches ? 4194304 : 8388608, MAX_PAGINE = 6;
 function crea(classe) { return el('canvas.tela.' + classe, { 'aria-hidden': 'true', style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' } }); }
 function libera(t) { for (const c of [t.penna, t.ev]) if (c) { c.width = c.height = 0; c.remove(); } }
 const segniPagina = i => D.segni.filter(s => s.pagina === i && !s.eliminato);
@@ -3995,10 +4546,17 @@ function menuAltri(ancora) {
     { testo: 'Firma', icona: 'firma', fai: () => EXTRA.inserisci?.firma() }
   ], { titolo: 'Altri strumenti' });
 }
+// 2.4: la barra sta su uno dei quattro lati. Tablet e PC: latoBarra (predefinito a destra); telefono: latoBarraTel (in basso).
+const LATI = ['destra', 'sinistra', 'alto', 'basso'];
+const latoBarra = () => { const v = stretta() ? L.imp.latoBarraTel : L.imp.latoBarra; return LATI.includes(v) ? v : stretta() ? 'basso' : 'destra'; };
+function mettiLato(b, lato) {
+  for (const x of LATI) b.classList.toggle(x, x === lato);
+  b.classList.toggle('orizzontale', lato === 'alto' || lato === 'basso');
+}
 function disegnaBarra() {
   const b = S.barra; if (!b) return;
   const stretto = stretta(), st = strumento(), k = chiaveColore(), attuale = colori()[k];
-  b.classList.toggle('sinistra', L.imp.latoBarra === 'sinistra');
+  if (!S.volo) { const lato = latoBarra(); mettiLato(b, lato); if (S.zona && S.attivo) S.zona.dataset.barra = lato; }
   const strum = n => el('button.strumento', { type: 'button', 'aria-label': NOMI[n], title: NOMI[n] + ' (' + TASTI[n] + ')', 'aria-pressed': String(st === n),
     onclick: () => (st === n ? (S.opzioni ? chiudiOpzioni() : apriOpzioni()) : scegliStrumento(n)) }, icona(ICONE[n]));
   const sep = () => el('span.sep', { 'aria-hidden': 'true' });
@@ -4067,7 +4625,7 @@ function apriOpzioni() {
     o.append(campioneTratto(attuale, sp, ev));
     o.append(tinte(ev ? COLORI_EVID : COLORI_PENNA, attuale));
     if (st === 'forma') o.append(el('div.fila', { role: 'group', 'aria-label': 'Forma' }, FORME.map(([f, n]) =>
-      el('button.taglia', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String((L.imp.forma || 'rettangolo') === f), onclick: async () => { await impostaL('forma', f); apriOpzioni(); } }, icona('forma-' + f)))));
+      el('button.taglia', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String((L.imp.forma || 'rettangolo') === f), onclick: async () => { await impostaL('forma', f); chiudiOpzioni(); } }, icona('forma-' + f)))));
     o.append(el('div.fila', { role: 'group', 'aria-label': 'Spessore' }, SPESSORI[ks].map((v, i) => {
       const d = ev ? 8 + i * 4 : 4 + i * 3;
       return el('button.taglia', { type: 'button', 'aria-label': 'Spessore ' + (i + 1) + ' di 5', 'aria-pressed': String(Math.abs(v - sp) < 0.01), onclick: () => scegliSpessore(v) },
@@ -4085,22 +4643,99 @@ function apriOpzioni() {
   } else if (st === 'testo') {
     const c = EXTRA.testo?.attuale?.() || { corpo: corpo(), colore: attuale };
     o.append(el('div.fila', { role: 'group', 'aria-label': 'Dimensione' }, CORPI.map(v => el('button.taglia', { type: 'button', 'aria-label': 'Dimensione ' + v + ' punti', 'aria-pressed': String(v === c.corpo),
-      onclick: async () => { if (!EXTRA.testo?.corpo?.(v)) await impostaL('corpo', v); apriOpzioni(); disegnaBarra(); } }, el('span.lettera', { style: { fontSize: Math.round(v * 0.9 + 4) + 'px' }, testo: 'A' })))));
+      onclick: async () => { if (!EXTRA.testo?.corpo?.(v)) await impostaL('corpo', v); chiudiOpzioni(); disegnaBarra(); } }, el('span.lettera', { style: { fontSize: Math.round(v * 0.9 + 4) + 'px' }, testo: 'A' })))));
     o.append(tinte(COLORI_PENNA, c.colore));
   } else if (st === 'gomma') {
     o.append(el('button.btn', { type: 'button', onclick: cancellaPagina }, icona('cestino'), 'Cancella i segni di questa pagina'));
     o.append(el('p.nota-tav', { testo: tastoPenna() === 'nessuno' ? 'Il tasto della penna non fa nulla: lo cambi nelle Impostazioni.' : tastoPenna() === 'alterna' ? 'Premi una volta il tasto della penna, vicino allo schermo, per passare alla gomma e tornare indietro.' : 'Con la penna basta tenere premuto il tasto laterale.' }));
   }
-  if (!stretta()) {   // accanto allo strumento attivo
-    const btn = S.barra.querySelector('[aria-pressed="true"]:not(.dito):not(.colore)');
-    o.style.top = Math.max(16, Math.min((btn ? btn.offsetTop + S.barra.offsetTop - 8 : 16), S.zona.clientHeight - 460)) + 'px';
-    o.classList.toggle('sinistra', L.imp.latoBarra === 'sinistra');
-  }
+  const lato = latoBarra();
+  for (const x of LATI) o.classList.toggle(x, x === lato);
   S.zona.append(o); S.opzioni = o;
+  if (!stretta()) {   // accanto allo strumento attivo, dal lato libero della barra
+    const btn = S.barra.querySelector('[aria-pressed="true"]:not(.dito):not(.colore)') || S.barra.querySelector('.strumento');
+    const z = S.zona.getBoundingClientRect(), rb = (btn || S.barra).getBoundingClientRect(), rbar = S.barra.getBoundingClientRect(), W = S.zona.clientWidth, H = S.zona.clientHeight;
+    if (lato === 'destra' || lato === 'sinistra') o.style.top = Math.max(16, Math.min(rb.top - z.top - 8, H - o.offsetHeight - 16)) + 'px';
+    else {
+      o.style.left = Math.max(16, Math.min(rb.left - z.left + rb.width / 2 - o.offsetWidth / 2, W - o.offsetWidth - 16)) + 'px';
+      if (lato === 'alto') o.style.top = (rbar.bottom - z.top + 12) + 'px'; else { o.style.top = 'auto'; o.style.bottom = (z.bottom - rbar.top + 12) + 'px'; }
+    }
+  }
   setTimeout(() => document.addEventListener('pointerdown', fuori, true), 0);
 }
 function fuori(e) { if (S.opzioni && !S.opzioni.contains(e.target) && !S.barra.contains(e.target) && !e.target.closest?.('.editor-testo')) chiudiOpzioni(); }
 function chiudiOpzioni() { document.removeEventListener('pointerdown', fuori, true); S.opzioni?.remove(); S.opzioni = null; }
+
+// ---------- 2.4: barra trascinabile ----------
+// Tieni premuta la barra (anche sopra un pulsante) per circa mezzo secondo: si stacca e segue il dito, la penna o il mouse.
+// Mentre la porti assume già la forma del lato più vicino (orizzontale in alto e in basso, verticale ai lati); lasciata, si aggancia lì.
+const ATTESA_VOLO = 450;
+function latoVicino(x, y) {
+  const z = S.zona.getBoundingClientRect(), fx = (x - z.left) / z.width, fy = (y - z.top) / z.height;
+  const d = { sinistra: fx, destra: 1 - fx, alto: fy, basso: 1 - fy };
+  return Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+}
+function posizionaVolo(x, y) {
+  const v = S.volo, b = S.barra, z = S.zona.getBoundingClientRect(), lato = latoVicino(x, y);
+  if (lato !== v.lato) { v.lato = lato; mettiLato(b, lato); v.approdo.className = 'approdo ' + lato; }
+  const w = b.offsetWidth, h = b.offsetHeight;
+  b.style.left = Math.max(4, Math.min(x - z.left - w / 2, z.width - w - 4)) + 'px';
+  b.style.top = Math.max(4, Math.min(y - z.top - h / 2, z.height - h - 4)) + 'px';
+}
+function iniziaVolo(e) {
+  const b = S.barra; if (!b || !S.zona) return;
+  chiudiOpzioni();
+  S.volo = { id: e.pointerId, lato: latoBarra(), approdo: el('div.approdo.' + latoBarra(), { 'aria-hidden': 'true' }) };
+  S.zona.append(S.volo.approdo);
+  b.classList.add('in-volo');
+  try { b.setPointerCapture(e.pointerId); } catch {}
+  navigator.vibrate?.(12);
+  posizionaVolo(S.volo.x ?? e.clientX, S.volo.y ?? e.clientY);
+}
+function fineVolo(annulla = false) {
+  const v = S.volo; if (!v) return;
+  S.volo = null;
+  v.approdo.remove();
+  const b = S.barra; if (!b) return;
+  const prima = b.getBoundingClientRect();
+  b.classList.remove('in-volo'); b.style.left = b.style.top = '';
+  if (!annulla) {
+    const chiave = stretta() ? 'latoBarraTel' : 'latoBarra';
+    if (L.imp[chiave] !== v.lato) { impostaL(chiave, v.lato); avviso({ destra: 'Barra a destra', sinistra: 'Barra a sinistra', alto: 'Barra in alto', basso: 'Barra in basso' }[v.lato]); }
+    L.imp[chiave] = v.lato;
+  }
+  disegnaBarra();
+  if (annulla) return;
+  const dopo = b.getBoundingClientRect();   // aggancio con un breve scivolamento (FLIP)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && dopo.width) {
+    const base = getComputedStyle(b).transform, pre = base && base !== 'none' ? base + ' ' : '';
+    b.animate([{ transform: pre + `translate(${prima.left - dopo.left}px, ${prima.top - dopo.top}px)`, opacity: 0.85 }, { transform: pre + 'translate(0, 0)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+function trascinabile(b) {
+  let attesa = 0, giu = null, saltaClic = false;
+  const ferma = () => { clearTimeout(attesa); attesa = 0; };
+  b.addEventListener('pointerdown', e => {
+    if (S.volo || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    giu = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    ferma();
+    attesa = setTimeout(() => { attesa = 0; if (!giu) return; saltaClic = true; S.volo = null; iniziaVolo({ pointerId: giu.id, clientX: giu.x, clientY: giu.y }); }, ATTESA_VOLO);
+  });
+  b.addEventListener('pointermove', e => {
+    if (S.volo && e.pointerId === S.volo.id) { e.preventDefault(); posizionaVolo(e.clientX, e.clientY); return; }
+    if (giu && e.pointerId === giu.id) { if (Math.hypot(e.clientX - giu.x, e.clientY - giu.y) > 10) { ferma(); giu = null; } else { giu.x = e.clientX; giu.y = e.clientY; } }
+  });
+  const su = e => {
+    ferma(); giu = null;
+    if (S.volo && e.pointerId === S.volo.id) { e.preventDefault(); if (e.type === 'pointercancel') fineVolo(true); else { posizionaVolo(e.clientX, e.clientY); fineVolo(); } }
+  };
+  b.addEventListener('pointerup', su); b.addEventListener('pointercancel', su);
+  b.addEventListener('lostpointercapture', e => { if (S.volo && e.pointerId === S.volo.id) fineVolo(); });
+  b.addEventListener('click', e => { if (saltaClic) { e.preventDefault(); e.stopPropagation(); saltaClic = false; } }, true);
+  b.addEventListener('pointerdown', () => { saltaClic = false; }, true);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('touchmove', e => { if (S.volo || attesa) e.preventDefault(); }, { passive: false });
+}
 
 // ---------- tasti in Scrittura (punto 63) ----------
 function tasto(e) {
@@ -4113,7 +4748,7 @@ function tasto(e) {
   if (ctrl || e.altKey) return false;
   const per = { p: 'penna', e: 'evidenziatore', g: 'gomma', f: 'forma', t: 'testo', s: 'seleziona' };
   if (per[k]) { scegliStrumento(per[k]); return true; }
-  if (e.key === 'Escape') { e.preventDefault(); if (S.opzioni) chiudiOpzioni(); else if (EXTRA.seleziona?.svuota?.()) {} else impostaStato('lettura', { daUtente: true }); return true; }
+  if (e.key === 'Escape') { e.preventDefault(); if (S.volo) fineVolo(true); else if (S.opzioni) chiudiOpzioni(); else if (EXTRA.seleziona?.svuota?.()) {} else impostaStato('lettura', { daUtente: true }); return true; }
   return false;
 }
 
@@ -4124,8 +4759,9 @@ D.strumenti = {
     S.zona = zona; S.tele.clear(); S.fatti = []; S.rifatti = []; S.tratto = null; S.puntatori.clear(); S.mano = null; S.gesto = null;
     S.viva = el('canvas.tela-viva', { 'aria-hidden': 'true' });
     S.cv = S.viva.getContext('2d');
-    S.barra = el('div.barra-strumenti', { role: 'toolbar', 'aria-label': 'Strumenti di scrittura', hidden: true });
+    S.barra = el('div.barra-strumenti', { role: 'toolbar', 'aria-label': 'Strumenti di scrittura', title: 'Tieni premuta la barra per spostarla', hidden: true });
     zona.append(S.viva, S.barra);
+    trascinabile(S.barra);
     misuraViva();
     osservaZona?.disconnect(); osservaZona = new ResizeObserver(() => { misuraViva(); disegnaBarra(); aggiornaTeleDopo(); }); osservaZona.observe(zona);
     const c = D.contenitore;
@@ -4136,7 +4772,7 @@ D.strumenti = {
     c.addEventListener('scroll', aggiornaTeleDopo, { passive: true });
   },
   attiva() { S.attivo = true; S.barra.hidden = false; disegnaBarra(); },
-  disattiva() { if (S.tratto) chiudiTratto(); EXTRA[strumento()]?.lascia?.(); S.attivo = false; if (S.barra) S.barra.hidden = true; chiudiOpzioni(); fermaInerzia(); },
+  disattiva() { if (S.tratto) chiudiTratto(); EXTRA[strumento()]?.lascia?.(); fineVolo(true); S.attivo = false; if (S.barra) S.barra.hidden = true; if (S.zona) delete S.zona.dataset.barra; chiudiOpzioni(); fermaInerzia(); },
   iniziaDa(e) { if (S.attivo && !S.tratto && e.pointerType === 'pen') giu(e); },
   paginaPronta() { aggiornaTeleDopo(); }, tasto, salvaOra,
   scalaCambiata() { if (S.tratto && !S.tratto.gomma) chiudiTratto(); aggiornaTeleDopo(); },
@@ -4150,14 +4786,14 @@ D.strumenti = {
     if (S.tratto) chiudiTratto();
     EXTRA.testo?.conferma?.(); EXTRA.seleziona?.svuota?.();
     salvaDopo.subito(); await salvaOra();
-    chiudiOpzioni(); fermaInerzia(); osservaZona?.disconnect(); osservaZona = null;
+    fineVolo(true); chiudiOpzioni(); fermaInerzia(); osservaZona?.disconnect(); osservaZona = null;
     for (const t of S.tele.values()) libera(t);
     S.tele.clear(); S.attivo = false; S.barra = null; S.viva = null; S.cv = null; S.zona = null; S.fatti = []; S.rifatti = [];
     if (S.errore) { S.errore(); S.errore = null; }
   }
 };
 
-return { COLORI_PENNA, COLORI_EVID, SPESSORI, CORPI, FORME, NOMI, nomeColore, EXTRA, S, strumento, chiaveColore, colori, spessori, corpo, scegliStrumento, scegliColore, pagineInVista, telaDi, ridisegnaPagina, aggiornaTele, pulisciViva, contestoViva, riempiViva, paginaSotto, inPdf, suSchermo, pxPerPunto, nuovoSegno, aggiungiSegni, iniziaMano, registra, annulla, ripeti, daSalvare, salvaOra, disegnaBarra, apriOpzioni, chiudiOpzioni };
+return { COLORI_PENNA, COLORI_EVID, SPESSORI, CORPI, FORME, NOMI, nomeColore, EXTRA, S, strumento, chiaveColore, colori, spessori, corpo, scegliStrumento, scegliColore, pagineInVista, telaDi, ridisegnaPagina, aggiornaTele, pulisciViva, contestoViva, riempiViva, paginaSotto, inPdf, suSchermo, pxPerPunto, nuovoSegno, aggiungiSegni, iniziaMano, registra, annulla, ripeti, daSalvare, salvaOra, LATI, latoBarra, disegnaBarra, apriOpzioni, chiudiOpzioni };
 })();
 
 // ---- 66-strumenti.js ----
@@ -4846,7 +5482,7 @@ return { sfondoProposto, aggiungiDopo, inserisciDocumenti, sceltaSfondo, inseris
 // ---- 70-impostazioni.js ----
 __m["70-impostazioni.js"] = await (async () => {
 // Impostazioni, Guida, copia di sicurezza (Esporta tutto, Importa una copia), promemoria.
-const { $, el, data, peso, numero, nomePulito, dataFile, scarica, stretta, emetti, ascolta, sha16 } = __m["20-base.js"];
+const { $, el, data, peso, numero, nomePulito, dataFile, scarica, stretta, emetti, ascolta, sha16, LINGUA } = __m["20-base.js"];
 const { icona, bottoneIcona, foglio, avviso, conferma, scegli, interruttore, segmenti, indietro, vai } = __m["25-interfaccia.js"];
 const { leggi, tutti, insieme, segniDi, togliSegniDi, spazio, protetto, proteggi } = __m["30-archivio.js"];
 const { pulito } = __m["36-segni.js"];
@@ -4854,21 +5490,21 @@ const { unisciSchede, unisciRecord, unisciSegni, pubblica, pubblicaCartella } = 
 const { scomponiBlob, fileDi, apriDocumento, miniatura } = __m["40-pdf.js"];
 const { creaZip, leggiZip } = __m["42-zip.js"];
 const { L, impostaL, svuotaCestino, vivi, caricaLibreria, dimenticaMiniatura, salvaScheda } = __m["50-libreria.js"];
-const { NOMI_FORMATI } = __m["38-sfondi.js"];
+const { nomeFormato } = __m["38-sfondi.js"];
 const { scegliSfondo, anteprima, nomeDi, modelliUtente, modificaModello, eliminaModello, nuovoModello, salvaModello } = __m["55-fogli.js"];
 const { D } = __m["60-documento.js"];
 
-const VERSIONE = '2.3.0';
+const VERSIONE = '2.4.0';
 const sezioniExtra = [];   // 80-sync.js aggiunge qui la sezione Sincronizzazione
 
 // Guida (2.3): pagina a parte, raggiunta dalle Impostazioni o da #guida
 const GUIDA = [
   ['A cosa serve', 'plico apre i tuoi documenti, te li fa leggere e ti lascia scriverci sopra a mano. Legge i PDF e anche libri ePub e FB2, fumetti CBZ, immagini, testi e Markdown: li trasforma in PDF, così li sottolinei e ci scrivi come su un PDF. I documenti restano su questo dispositivo.'],
-  ['Come funziona', 'Importa uno o più documenti con il + o con Importa. Tocca un documento per leggerlo. Tocca Scrivi per usare penna, evidenziatore e gomma; tocca Leggi per tornare alla lettura. Con una penna, come la S Pen, la penna scrive e il dito scorre. Ogni segno si salva da solo. Il pulsante Schermo intero, o il tasto F, nasconde tutto tranne la pagina, in lettura e in scrittura.'],
-  ['Colore e tratto', 'Tocca il colore attivo, o di nuovo lo strumento attivo, per aprire la tavolozza: colori, colori tuoi, spessore con l\'anteprima del tratto. Scegli e poi tocca la pagina: la tavolozza si chiude e il tratto parte già con le scelte nuove.'],
+  ['Come funziona', 'Importa uno o più documenti con il + o con Importa. Tocca un documento per leggerlo. Tocca Scrivi per usare penna, evidenziatore e gomma; tocca Leggi per tornare alla lettura. Con una penna, come la S Pen, la penna scrive e il dito scorre. Ogni segno si salva da solo. Il pulsante Schermo intero, o il tasto F, nasconde tutto tranne la pagina, in lettura e in scrittura. Tieni premuta la barra degli strumenti e trascinala su un lato qualsiasi dello schermo. Il numero di pagina in alto apre una barra per scorrere velocemente le pagine.'],
+  ['Colore e tratto', 'Tocca il colore attivo, o di nuovo lo strumento attivo, per aprire la tavolozza: colori, colori tuoi, spessore con l\'anteprima del tratto. Appena scegli un colore o uno spessore la tavolozza si chiude e il tratto successivo lo usa.'],
   ['Il tasto della penna', 'Tieni premuto il tasto laterale della S Pen mentre scrivi e la penna diventa una gomma; lo lasci e torna penna. Nelle Impostazioni puoi scegliere che una pressione accenda e spenga la gomma, oppure che il tasto non faccia nulla. La gomma in fondo alle penne che la hanno funziona sempre.'],
   ['Pagine e documenti', 'Da Pagine, nel menu del documento, vedi tutte le pagine: tocca + fra una pagina e l\'altra per aggiungere in quel punto pagine vuote, un documento della libreria (anche solo alcune pagine) o file del dispositivo. Sposti ed elimini le pagine con le frecce e il menu. Se importi più file insieme, plico ti chiede se tenerli separati o farne un solo documento, nell\'ordine che scegli e con le pagine che vuoi.'],
-  ['Sfondi e modelli', 'Un documento vuoto nasce con lo sfondo che scegli: bianco, puntini, righe, quadretti, isometrico, pentagramma, oppure un modello come Cornell, colonne, attività, riunione, agenda del giorno o della settimana. Con Personalizza cambi passo, spessore, colore delle linee, carta, colonne, testata, margine. Salva come modello per riusarlo. Dal menu del documento, Sfondo del foglio cambia la pagina o tutto il documento. Nelle Impostazioni scegli gli sfondi predefiniti.'],
+  ['Sfondi e modelli', 'Un documento vuoto nasce con lo sfondo che scegli: bianco, puntini, righe, quadretti, isometrico, pentagramma, oppure un modello come Cornell, colonne, attività, riunione, agenda del giorno o della settimana, in formato A5, A4, A3, Lettera, quadrato o con misure personalizzate. Con Personalizza cambi passo, spessore, colore delle linee, carta, colonne, testata, margine. Salva come modello per riusarlo. Dal menu del documento, Sfondo del foglio cambia la pagina o tutto il documento. Nelle Impostazioni scegli gli sfondi predefiniti.'],
   ['Altro', 'Con Testo scrivi con la tastiera; con Forme tracci linee, frecce, rettangoli ed ellissi; con Seleziona sposti, ridimensioni, copi o elimini i segni. Dal menu inserisci un\'immagine o la tua firma. Nella libreria tieni premuto un documento per sceglierne più di uno, poi trascinali su una cartella o uniscili. Le cartelle hanno un colore e un\'icona a scelta. Doppio tocco per ingrandire, tocco con due dita per annullare.'],
   ['Esempio', 'Ti arriva un modulo. Condividi > plico, firmi, poi Condividi per rimandarlo. Chi lo riceve vede la firma con qualsiasi lettore PDF.'],
   ['Attenzione', 'I documenti vivono nel browser di questo dispositivo: se cancelli i dati del sito o disinstalli l\'app, li perdi. Esporta ogni tanto una copia di sicurezza dalle Impostazioni. Su iPhone il sistema può svuotare l\'archivio dopo un lungo periodo senza uso. plico regge documenti fino a 200 MB; uno molto grande si apre più lentamente. plico non modifica il testo dei PDF e non apre file Word, Excel o PowerPoint: esportali in PDF dall\'app che li ha creati.']
@@ -4878,7 +5514,8 @@ const DOMANDE = [
   ['Se cancello il file originale, sparisce anche da plico?', 'No. La copia di plico è indipendente: puoi cancellare, spostare o rinominare l\'originale senza conseguenze. Vale anche al contrario: eliminare un documento in plico non tocca l\'originale.'],
   ['Dove trovo i documenti con i miei segni?', 'Non si vedono nell\'Archivio del telefono. Usa Condividi o Salva una copia: ottieni un PDF con i segni, che si apre con qualsiasi lettore, anche per stampare.'],
   ['Che cosa succede a ePub, fumetti e immagini?', 'plico li trasforma in PDF al momento dell\'importazione: i libri con impaginazione da lettura, le immagini e i fumetti una pagina per immagine. Da lì in poi li leggi e ci scrivi come su un PDF. I fumetti CBR, che sono archivi RAR, vanno prima convertiti in CBZ.'],
-  ['Si sincronizza fra più dispositivi?', 'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.']
+  ['Si sincronizza fra più dispositivi?', 'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.'],
+  ['Come cambio la lingua?', 'Nelle Impostazioni, sezione Aspetto: Lingua. Puoi scegliere italiano, inglese o la lingua del dispositivo. L\'app si riapre nella lingua scelta.']
 ];
 const LICENZE = 'pdf.js 6.4.299, Mozilla: licenza Apache 2.0, con i font standard Foxit e Liberation e le rispettive licenze.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: licenza MIT.\n\nSpace Grotesk, Space Mono e Poppins: SIL Open Font License 1.1.\n\nIl testo completo delle licenze è nel file LICENZE.txt del sito e in lib/pdfjs/LICENSE.';
 
@@ -4889,7 +5526,7 @@ function applicaTema(t = L.imp.tema || 'auto') {
 
 // ---------- copia di sicurezza (punti 118-120) ----------
 const PARTE = 1024 * 1048576;
-const CHIAVI_IMP = ['tema', 'splash', 'latoBarra', 'raddrizza', 'lineaDritta', 'agganciaTesto', 'vista', 'ordine', 'colori', 'coloriRecenti', 'coloriPersonali', 'spessori', 'strumento', 'forma', 'corpo', 'tastoPenna', 'modelli', 'sfondoNuovo', 'sfondoPagina', 'formatoNuovo'];
+const CHIAVI_IMP = ['tema', 'splash', 'latoBarra', 'latoBarraTel', 'raddrizza', 'lineaDritta', 'agganciaTesto', 'vista', 'ordine', 'colori', 'coloriRecenti', 'coloriPersonali', 'spessori', 'strumento', 'forma', 'corpo', 'tastoPenna', 'modelli', 'sfondoNuovo', 'sfondoPagina', 'formatoNuovo'];
 async function esportaTutto() {
   const docs = vivi();
   if (!docs.length) { avviso('Non ci sono documenti da esportare.'); return; }
@@ -4990,21 +5627,24 @@ function info(testo) { return el('button.info-i', { type: 'button', 'aria-label'
 
 async function sezioni() {
   const sp = await spazio(), prot = await protetto(), cest = [...L.docs.values()].filter(d => d.eliminato && !d.rimosso).length, docs = vivi().length;
-  const lato = L.imp.latoBarra || 'destra', tema = L.imp.tema || 'auto';
+  const lato = ['destra', 'sinistra', 'alto', 'basso'].includes(L.imp.latoBarra) ? L.imp.latoBarra : 'destra', tema = L.imp.tema || 'auto';
+  const doveBarra = { destra: 'a destra', sinistra: 'a sinistra', alto: 'in alto', basso: 'in basso' };
+  let linguaScelta = 'auto'; try { const v = localStorage.getItem('plico-lingua'); if (v === 'it' || v === 'en') linguaScelta = v; } catch {}
   const lista = [
-    { id: 'scrittura', titolo: 'Scrittura', icona: 'penna', riassunto: 'Barra a ' + lato + ', raddrizza ' + (L.imp.raddrizza !== false ? 'acceso' : 'spento'), righe: () => [
-      riga({ testo: 'Barra degli strumenti', sotto: 'Su tablet e PC', destra: segmenti([['destra', 'Destra'], ['sinistra', 'Sinistra']], lato, 'Barra degli strumenti', v => impostaL('latoBarra', v).then(ridisegna)) }),
+    { id: 'scrittura', titolo: 'Scrittura', icona: 'penna', riassunto: 'Barra ' + doveBarra[lato] + ', raddrizza ' + (L.imp.raddrizza !== false ? 'acceso' : 'spento'), righe: () => [
+      riga({ testo: 'Barra degli strumenti', sotto: 'Puoi anche tenerla premuta e trascinarla su un lato', destra: segmenti([['destra', 'Destra'], ['sinistra', 'Sinistra'], ['alto', 'In alto'], ['basso', 'In basso']], lato, 'Barra degli strumenti', v => impostaL(stretta() ? 'latoBarraTel' : 'latoBarra', v).then(ridisegna)) }),
       riga({ testo: 'Raddrizza tenendo premuto', sotto: 'Tieni ferma la penna a fine tratto', destra: interruttore(L.imp.raddrizza !== false, 'Raddrizza tenendo premuto', v => impostaL('raddrizza', v).then(ridisegna)) }),
       riga({ testo: 'Linea dritta automatica', sotto: 'Per l\'evidenziatore', destra: interruttore(L.imp.lineaDritta !== false, 'Linea dritta automatica', v => impostaL('lineaDritta', v).then(ridisegna)) }),
       riga({ testo: 'Evidenziatore agganciato al testo', sotto: 'Se parti da una parola, segue le righe del testo', destra: interruttore(L.imp.agganciaTesto !== false, 'Evidenziatore agganciato al testo', v => impostaL('agganciaTesto', v).then(ridisegna)) }),
       riga({ testo: 'Tasto della penna', sotto: { gomma: 'Tienilo premuto per cancellare', alterna: 'Premilo per passare alla gomma e tornare', nessuno: 'Non fa nulla' }[L.imp.tastoPenna || 'gomma'], destra: segmenti([['gomma', 'Gomma'], ['alterna', 'Alterna'], ['nessuno', 'Niente']], L.imp.tastoPenna || 'gomma', 'Tasto della penna', v => impostaL('tastoPenna', v).then(ridisegna)) }),
       riga({ testo: 'Prova la penna', sotto: 'Pressione, inclinazione, tasto laterale', destra: azione('Apri', () => vai('#penna')) }),
       L.imp.firma ? riga({ testo: 'Firma salvata', sotto: 'Su questo dispositivo', destra: azione('Cancella', async () => { await impostaL('firma', null); avviso('Firma cancellata'); ridisegna(); }) }) : null].filter(Boolean) },
-    { id: 'aspetto', titolo: 'Aspetto', icona: 'aspetto', riassunto: 'Tema ' + { auto: 'automatico', chiaro: 'chiaro', scuro: 'scuro' }[tema], righe: () => [
+    { id: 'aspetto', titolo: 'Aspetto', icona: 'aspetto', riassunto: 'Tema ' + { auto: 'automatico', chiaro: 'chiaro', scuro: 'scuro' }[tema] + ', ' + (LINGUA === 'en' ? 'English' : 'Italiano'), righe: () => [
+      riga({ testo: 'Lingua', sotto: 'L\'app si riapre nella lingua scelta', destra: segmenti([['auto', 'Del dispositivo'], ['it', 'Italiano'], ['en', 'English']], linguaScelta, 'Lingua', v => cambiaLingua(v)) }),
       riga({ testo: 'Tema', destra: segmenti([['auto', 'Automatico'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']], tema, 'Tema', async v => { await impostaL('tema', v); applicaTema(v); ridisegna(); }) }),
       riga({ testo: 'Animazione di avvio', sotto: 'Spenta anche con "riduci movimento"', destra: interruttore(L.imp.splash !== false, 'Animazione di avvio', async v => { await impostaL('splash', v); try { localStorage.setItem('plico-splash', v ? 'si' : 'no'); } catch {} }) })] },
-    { id: 'fogli', titolo: 'Fogli e modelli', icona: 'sfondo', riassunto: 'Nuovi documenti: ' + nomeDi(L.imp.sfondoNuovo || 'righe') + ', ' + (L.imp.formatoNuovo || 'A4'), righe: () => [
-      riga({ testo: 'Documento vuoto nuovo', sotto: nomeDi(L.imp.sfondoNuovo || 'righe') + ' - ' + (NOMI_FORMATI.find(f => f[0] === (L.imp.formatoNuovo || 'A4'))?.[1] || 'A4'), destra: el('span.con-anteprima', null, anteprima(L.imp.sfondoNuovo || 'righe', 30, L.imp.formatoNuovo || 'A4'), azione('Cambia', async () => {
+    { id: 'fogli', titolo: 'Fogli e modelli', icona: 'sfondo', riassunto: 'Nuovi documenti: ' + nomeDi(L.imp.sfondoNuovo || 'righe') + ', ' + nomeFormato(L.imp.formatoNuovo || 'A4'), righe: () => [
+      riga({ testo: 'Documento vuoto nuovo', sotto: nomeDi(L.imp.sfondoNuovo || 'righe') + ' - ' + nomeFormato(L.imp.formatoNuovo || 'A4'), destra: el('span.con-anteprima', null, anteprima(L.imp.sfondoNuovo || 'righe', 30, L.imp.formatoNuovo || 'A4'), azione('Cambia', async () => {
         const r = await scegliSfondo({ titolo: 'Documento vuoto nuovo', sotto: 'Sfondo e formato proposti quando crei un documento vuoto.', attuale: L.imp.sfondoNuovo || 'righe', formato: L.imp.formatoNuovo || 'A4', conFormato: true, ok: 'Salva' });
         if (r) { await impostaL('sfondoNuovo', r.spec); await impostaL('formatoNuovo', r.formato); ridisegna(); }
       })) }),
@@ -5059,6 +5699,13 @@ async function mostraImpostazioni(sezione) {
   document.title = 'Impostazioni - plico';
 }
 function ridisegna() { if (radice?.isConnected) mostraImpostazioni(); }
+// 2.4: la lingua si legge all'avvio; cambiandola l'app si ricarica sulle Impostazioni
+async function cambiaLingua(v) {
+  try { if (v === 'auto') localStorage.removeItem('plico-lingua'); else localStorage.setItem('plico-lingua', v); } catch {}
+  await impostaL('lingua', v);
+  const nuova = v === 'auto' ? (/^it\b/i.test(navigator.language || 'it') ? 'it' : 'en') : v;
+  if (nuova !== LINGUA) setTimeout(() => location.reload(), 120); else ridisegna();
+}
 const ridisegnaImpostazioni = () => ridisegna();
 
 // ---------- Guida, pagina a parte (2.3) ----------
@@ -5282,7 +5929,7 @@ return { CHIAVE, dropboxAcceso, ErroreDropbox, argomento, collega, completaColle
 // ---- 80-sync.js ----
 __m["80-sync.js"] = await (async () => {
 // Sincronizzazione con Dropbox (sezione L): giro, unione, stato. Si accende solo con la chiave dell'app.
-const { el, emetti, ascolta, rimanda, oraBreve, nomePulito, sha16, data, id: nuovoId } = __m["20-base.js"];
+const { el, emetti, ascolta, rimanda, oraBreve, nomePulito, sha16, data, id: nuovoId, INGLESE } = __m["20-base.js"];
 const { avviso, conferma, interruttore, foglio } = __m["25-interfaccia.js"];
 const { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta } = __m["30-archivio.js"];
 const { impacchetta, spacchetta, pulito } = __m["36-segni.js"];
@@ -5464,7 +6111,7 @@ async function passi() {
 // punto 160: l'originale è cambiato qui e su Dropbox; quello di qui resta come documento nuovo
 async function copiaLocale(s, base, impronta) {
   const idd = nuovoId(), ora = Date.now(), segni = await segniDi(s.id);
-  const n = { ...s, id: idd, nome: s.nome + ' (copia del ' + data(ora) + ')', impronta, peso: base.size, creato: ora, modificato: ora, aperto: ora };
+  const n = { ...s, id: idd, nome: s.nome + (INGLESE ? ' (copy of ' : ' (copia del ') + data(ora) + ')', impronta, peso: base.size, creato: ora, modificato: ora, aperto: ora };
   await insieme([{ archivio: 'documenti', valore: n }, { archivio: 'basi', valore: base, chiave: idd },
     ...segni.map(x => ({ archivio: 'segni', valore: { ...pulito(x), doc: idd, chiave: idd + ':' + x.id } }))]);
   L.docs.set(idd, n);

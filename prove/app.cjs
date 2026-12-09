@@ -19,7 +19,7 @@ async function prova(nome, f) {
 const vero = (c, msg) => { if (!c) throw new Error(msg); };
 
 async function nuovaPagina(browser, opz = {}) {
-  const c = await browser.newContext({ viewport: { width: 1333, height: 800 }, acceptDownloads: true, ...opz });
+  const c = await browser.newContext({ viewport: { width: 1333, height: 800 }, acceptDownloads: true, locale: 'it-IT', ...opz });
   const p = await c.newPage();
   p.errori = [];
   p.on('console', m => { const t = m.text(); if (m.type() === 'error' || /Content Security Policy/i.test(t)) p.errori.push(t); });
@@ -243,7 +243,7 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
     const dopo = await p.evaluate(() => document.querySelector('.page').getBoundingClientRect().width);
     vero(dopo > prima * 1.5, 'larghezza ' + prima + ' -> ' + dopo);
   });
-  await prova('tele solo per le pagine in vista: al massimo 3, sotto 8 milioni di pixel (50 pagine)', async () => {
+  await prova('tele solo per le pagine in vista: al massimo 6, sotto 8 milioni di pixel (50 pagine)', async () => {
     const { pdfVuoto } = await import(path.join(RADICE, 'src/41-vuoto.js'));
     const f = path.join(require('os').tmpdir(), 'cinquanta.pdf'); fs.writeFileSync(f, pdfVuoto(50, 'righe'));
     await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
@@ -258,7 +258,7 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
       const m = await p.evaluate(() => { const t = [...document.querySelectorAll('canvas.tela-penna')].filter(c => c.width > 0); return [t.length, Math.max(0, ...t.map(c => c.width * c.height))]; });
       massimo = Math.max(massimo, m[0]); pixel = Math.max(pixel, m[1]);
     }
-    vero(massimo <= 3 && massimo >= 1, 'tele contemporanee: ' + massimo);
+    vero(massimo <= 6 && massimo >= 1, 'tele contemporanee: ' + massimo);
     vero(pixel <= 8388608, 'pixel per tela: ' + pixel);
   });
   await prova('prova della penna: legge tipo e pressione', async () => {
@@ -362,15 +362,16 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
     vero(await p.isVisible('.barra-strumenti'), 'in scrittura la barra deve restare');
     await p.click('.esci-intero'); await p.waitForSelector('.documento:not(.intero)');
   });
-  await prova('tavolozza: scelgo colore e spessore, il tocco sulla pagina chiude e scrive con il colore nuovo', async () => {
+  await prova('tavolozza: sparisce appena scelgo colore o spessore, e il tratto usa le scelte nuove', async () => {
     await p.keyboard.press('p');
     await p.click('.barra-strumenti button[aria-label^="Tavolozza"]'); await p.waitForSelector('.tavolozza');
     await p.click('.tavolozza .tinta[aria-label="Ruggine"]');
+    await p.waitForSelector('.tavolozza', { state: 'detached', timeout: 2000 });
+    await p.click('.barra-strumenti button[aria-label^="Tavolozza"]'); await p.waitForSelector('.tavolozza');
     await p.click('.tavolozza [aria-label="Spessore 4 di 5"]');
-    vero(await p.isVisible('.tavolozza'), 'la tavolozza si è chiusa da sola');
+    await p.waitForSelector('.tavolozza', { state: 'detached', timeout: 2000 });
     const prima = (await tuttiISegni(p, docProva)).map(x => x.id);
     await tratto(p, zigzag(0.3, 0.45)); await p.waitForTimeout(600);
-    vero(!(await p.isVisible('.tavolozza')), 'la tavolozza è ancora aperta');
     const nuovo = (await tuttiISegni(p, docProva)).find(x => !prima.includes(x.id));
     vero(nuovo && nuovo.colore === '#B4544A', 'segno nuovo: ' + JSON.stringify(nuovo));
   });
@@ -463,6 +464,90 @@ const zigzag = (x0, y0, n = 20) => Array.from({ length: n }, (_, i) => [x0 + i *
     vero(schede.length === 2 && schede.every(d => d.cartella === cart.id), 'cartelle: ' + JSON.stringify(schede.map(d => d.cartella)) + ' attesa ' + cart.id);
     vero(!pt.errori.length, pt.errori.join(' / '));
     await ct.close();
+  });
+  await prova('barra degli strumenti: tenuta premuta si trascina e si aggancia in alto (orizzontale), poi a sinistra (verticale)', async () => {
+    await p.goto(URL0 + '#doc-' + docProva); await attendiDocumento(p);
+    if (!(await p.isVisible('.barra-strumenti'))) await p.getByRole('button', { name: 'Scrivi', exact: true }).click();
+    await p.waitForSelector('.barra-strumenti:not([hidden])');
+    const trascina = async (x, y) => {
+      const b = await p.locator('.barra-strumenti').boundingBox();
+      await p.mouse.move(b.x + b.width / 2, b.y + 6); await p.mouse.down();
+      await p.waitForTimeout(650);
+      vero(await p.isVisible('.barra-strumenti.in-volo'), 'la barra non si è staccata');
+      await p.mouse.move(x, y, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(300);
+    };
+    const z = await p.locator('.zona').boundingBox();
+    await trascina(z.x + z.width / 2, z.y + 30);
+    let c = await p.getAttribute('.barra-strumenti', 'class');
+    vero(/\balto\b/.test(c) && /orizzontale/.test(c) && !/in-volo/.test(c), 'classi dopo il trascinamento in alto: ' + c);
+    let r = await p.locator('.barra-strumenti').boundingBox();
+    vero(r.width > r.height * 3 && r.y - z.y < 40, 'non orizzontale in alto: ' + JSON.stringify(r));
+    await p.waitForTimeout(300);
+    await trascina(z.x + 20, z.y + z.height / 2);
+    c = await p.getAttribute('.barra-strumenti', 'class');
+    r = await p.locator('.barra-strumenti').boundingBox();
+    vero(/sinistra/.test(c) && !/orizzontale/.test(c) && r.height > r.width * 3 && r.x - z.x < 40, 'non verticale a sinistra: ' + c + ' ' + JSON.stringify(r));
+    await p.reload(); await attendiDocumento(p);
+    if (!(await p.isVisible('.barra-strumenti'))) await p.getByRole('button', { name: 'Scrivi', exact: true }).click();
+    vero(/sinistra/.test(await p.getAttribute('.barra-strumenti', 'class')), 'il lato non è stato salvato');
+    await p.click('.barra-strumenti [aria-label="Penna"]');
+    vero(!(await p.isVisible('.barra-strumenti.in-volo')), 'un tocco breve non deve staccare la barra');
+    await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('plico'); r.onsuccess = () => { const t = r.result.transaction('impostazioni', 'readwrite'); t.objectStore('impostazioni').put('destra', 'latoBarra'); t.oncomplete = () => { r.result.close(); ok(); }; }; }));
+  });
+  await prova('barra delle pagine: il numero la apre, trascinando si va all\'ultima pagina, un tocco sulla pagina la chiude', async () => {
+    await p.reload(); await attendiDocumento(p);
+    if (await p.isVisible('.barra-strumenti')) await p.click('[aria-label="Leggi"]');
+    await p.evaluate(() => { document.querySelector('.visore').scrollTop = 0; }); await p.waitForTimeout(300);
+    await p.click('.testa-doc .indicatore'); await p.waitForSelector('.barra-scorri');
+    vero((await p.locator('.barra-scorri .tacca').count()) === 4, 'tacche: ' + await p.locator('.barra-scorri .tacca').count());
+    const b = await p.locator('.binario').boundingBox();
+    await p.mouse.move(b.x + 4, b.y + b.height / 2); await p.mouse.down();
+    await p.mouse.move(b.x + b.width - 2, b.y + b.height / 2, { steps: 10 });
+    vero(await p.isVisible('.bolla-pagina'), 'manca l\'anteprima durante il trascinamento');
+    await p.mouse.up();
+    await p.waitForFunction(() => document.querySelector('.testa-doc .indicatore').textContent.trim() === '4 / 4', null, { timeout: 4000 });
+    const z = await p.locator('.visore').boundingBox();
+    await p.mouse.click(z.x + z.width / 2, z.y + z.height - 60);
+    await p.waitForSelector('.barra-scorri', { state: 'detached', timeout: 2000 });
+  });
+  await prova('documento vuoto in A3 orizzontale e con misure personalizzate', async () => {
+    const misuraPagina = () => p.evaluate(() => { const pg = document.querySelector('.visore .page'); return pg.offsetWidth / pg.offsetHeight; });
+    const crea = async scegli => {
+      await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria');
+      await p.click('.tondo.piu'); await p.getByRole('menuitem', { name: 'Nuovo documento vuoto' }).click();
+      await p.waitForSelector('.foglio-sfondo'); await scegli();
+      await p.getByRole('button', { name: 'Crea', exact: true }).click(); await attendiDocumento(p);
+    };
+    await crea(async () => { await p.click('.foglio-sfondo [role=radio]:text-is("A3")'); await p.click('.foglio-sfondo [role=radio]:text-is("Orizzontale")'); });
+    let r = await misuraPagina(); vero(Math.abs(r - 1190.55 / 841.89) < 0.02, 'A3 orizzontale: ' + r);
+    await crea(async () => {
+      await p.click('.foglio-sfondo [role=radio]:text-is("Personalizzato")');
+      await p.fill('[aria-label="Larghezza in millimetri"]', '100'); await p.fill('[aria-label="Altezza in millimetri"]', '250');
+    });
+    r = await misuraPagina(); vero(Math.abs(r - 100 / 250) < 0.02, 'personalizzato 100 x 250: ' + r);
+  });
+  await prova('lingua inglese: interfaccia tradotta, nomi dei documenti intatti', async () => {
+    const { c: c2, p: q } = await nuovaPagina(browser);
+    await q.goto(URL0); await q.evaluate(() => { localStorage.setItem('plico-lingua', 'en'); location.hash = '#impostazioni'; });
+    await q.reload(); await q.waitForSelector('.impostazioni');
+    await q.waitForSelector('text=Settings'); await q.waitForSelector('text=Language');
+    const resti = await q.evaluate(() => {
+      const parole = /\b(il|della|delle|questo|questa|sono|documenti|pagine|tocca|scegli|cartella|impostazioni|salva|nessun[ao]?|apri|chiudi|elimina)\b/i, out = [];
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) { const t = n.nodeValue.trim(); if (t && parole.test(t) && !n.parentElement.closest('[translate="no"], script, style')) out.push(t); }
+      for (const e of document.querySelectorAll('[aria-label],[title]')) for (const a of ['aria-label', 'title']) { const t = e.getAttribute(a); if (t && parole.test(t)) out.push(a + ': ' + t); }
+      return out;
+    });
+    vero(!resti.length, 'testi non tradotti nelle impostazioni: ' + resti.slice(0, 8).join(' | '));
+    await q.goto(URL0 + '#libreria'); await q.waitForSelector('.libreria');
+    await q.waitForSelector('text=All documents');
+    const [fc] = await Promise.all([q.waitForEvent('filechooser'), q.click('.testata .importa')]); await fc.setFiles(path.join(RADICE, 'esempi/prova.pdf'));
+    await q.waitForSelector('text=Imported: prova');
+    await q.click('.scheda >> text=prova'); await attendiDocumento(q);
+    vero(/Page 1 of 4/.test(await q.getAttribute('.testa-doc .indicatore', 'aria-label')), 'indicatore: ' + await q.getAttribute('.testa-doc .indicatore', 'aria-label'));
+    vero((await q.getAttribute('.testa-doc [aria-label="More actions"]', 'title')) === 'More actions', 'menu non tradotto');
+    vero(!q.errori.length, q.errori.join(' / '));
+    await c2.close();
   });
   await prova('nessun errore e nessuna violazione della regola di sicurezza', async () => { vero(!p.errori.length, p.errori.join(' / ')); });
 

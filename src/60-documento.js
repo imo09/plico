@@ -32,14 +32,14 @@ export async function schermoIntero(acceso = !D.intero) {
   if (!D.radice) return;
   D.intero = acceso;
   D.radice.classList.toggle('intero', acceso);
-  const b = D.radice.querySelector('.esci-intero'); if (b) b.hidden = !acceso;
+  for (const b of D.radice.querySelectorAll('.esci-intero, .indicatore-intero')) b.hidden = !acceso;
   try {
     if (acceso && !document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     if (!acceso && document.fullscreenElement) await document.exitFullscreen();
   } catch { /* il browser non lo concede: resta la vista senza barre */ }
   emetti('documento:intero', acceso);
 }
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && D.intero) { D.intero = false; D.radice?.classList.remove('intero'); const b = D.radice?.querySelector('.esci-intero'); if (b) b.hidden = true; } });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && D.intero) { D.intero = false; D.radice?.classList.remove('intero'); for (const b of D.radice?.querySelectorAll('.esci-intero, .indicatore-intero') || []) b.hidden = true; } });
 
 const MIN = 0.5, MAX = 5;
 export const stratoLettura = () => D.stato === 'lettura';
@@ -51,10 +51,97 @@ export function mostraSalvataggio(salvando) {
 }
 
 function aggiornaIndicatore() {
-  const b = D.radice?.querySelector('.indicatore'); if (!b || !D.v) return;
+  if (!D.radice || !D.v) return;
   const n = D.v.currentPageNumber, t = D.doc?.numPages ?? '-';
-  b.textContent = n + ' / ' + t; b.setAttribute('aria-label', 'Pagina ' + n + ' di ' + t + ', vai alla pagina');
+  for (const b of D.radice.querySelectorAll('.indicatore, .indicatore-intero')) { b.textContent = n + ' / ' + t; b.setAttribute('aria-label', 'Pagina ' + n + ' di ' + t + ', scorri le pagine'); }
+  scorri?.aggiorna(n);
 }
+
+// ---------- 2.4: barra per scorrere le pagine ----------
+// Si apre toccando il numero di pagina (in alto, o in schermo intero il numero accanto al pulsante per uscire).
+// Mostra tutte le pagine in fila, con un punto su quelle che hanno segni: trascinando il dito si passa subito alla pagina
+// sotto il dito, con l'anteprima. Si chiude al primo tocco fuori dalla barra (sulla pagina o su un altro pulsante), con Esc o Indietro.
+let scorri = null;
+const anteprime = new Map();
+async function anteprimaPagina(n) {
+  if (anteprime.has(n)) return anteprime.get(n);
+  const p = (async () => {
+    const doc = D.doc; if (!doc) return null;
+    const pg = await doc.getPage(n), v0 = pg.getViewport({ scale: 1 }), k = 84 / v0.width, d = Math.min(2, devicePixelRatio || 1);
+    const vp = pg.getViewport({ scale: k * d }), c = el('canvas', { width: Math.ceil(vp.width), height: Math.ceil(vp.height), style: { width: Math.ceil(vp.width / d) + 'px', height: Math.ceil(vp.height / d) + 'px' } });
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    return c;
+  })().catch(() => null);
+  anteprime.set(n, p);
+  if (anteprime.size > 60) anteprime.delete(anteprime.keys().next().value);
+  return p;
+}
+export function chiudiScorri() { if (!scorri) return false; scorri.chiudi(); return true; }
+export function apriScorri() {
+  if (!D.doc || !D.v || !D.radice) return;
+  if (scorri) { scorri.chiudi(); return; }
+  chiudiCerca();
+  const tot = D.doc.numPages, conSegni = new Set(D.segni.filter(x => !x.eliminato).map(x => x.pagina));
+  const binario = el('div.binario', { role: 'slider', tabindex: '0', 'aria-label': 'Trascina per scorrere le pagine', 'aria-valuemin': '1', 'aria-valuemax': String(tot) });
+  const fila = el('div.fila-pagine' + (tot > 160 ? '.fitta' : ''));
+  if (tot <= 160) for (let i = 0; i < tot; i++) fila.append(el('span.tacca' + (conSegni.has(i) ? '.segnata' : '')));
+  else for (const i of conSegni) fila.append(el('span.punto-segni', { style: { left: ((i + 0.5) / tot * 100) + '%' } }));
+  const cursore = el('span.cursore-pagine', { 'aria-hidden': 'true' });
+  const bolla = el('div.bolla-pagina', { 'aria-hidden': 'true', hidden: true }, el('div.bolla-anteprima'), el('span.bolla-numero'));
+  binario.append(fila, cursore, bolla);
+  const numero_ = el('span.scorri-numero', { 'aria-hidden': 'true' });
+  const barra = el('div.barra-scorri', { role: 'group', 'aria-label': 'Barra delle pagine' }, numero_, binario,
+    bottoneIcona('vai', 'Vai alla pagina', () => { chiudiScorri(); vaiAPagina(); }), bottoneIcona('chiudi', 'Chiudi la barra delle pagine', () => chiudiScorri()));
+  D.radice.querySelector('.zona').append(barra);
+  let attuale = D.v.currentPageNumber, trascina = null, rafPag = 0, voluta = attuale, richiesta = 0;
+  const frazione = n => (tot === 1 ? 0.5 : (n - 1) / (tot - 1));
+  const mostra = n => {
+    attuale = n; numero_.textContent = n + ' / ' + tot;
+    binario.setAttribute('aria-valuenow', String(n)); binario.setAttribute('aria-valuetext', 'Pagina ' + n + ' di ' + tot);
+    cursore.style.left = (frazione(n) * 100) + '%';
+    if (tot <= 160) { fila.querySelector('.qui')?.classList.remove('qui'); fila.children[n - 1]?.classList.add('qui'); }
+  };
+  const anteprimaDi = n => {
+    bolla.style.left = (frazione(n) * 100) + '%'; bolla.querySelector('.bolla-numero').textContent = 'Pagina ' + n;
+    const r = ++richiesta;
+    anteprimaPagina(n).then(c => { if (r !== richiesta || !c) return; bolla.querySelector('.bolla-anteprima').replaceChildren(c.cloneNode ? copiaTela(c) : c); });
+  };
+  const vaiA = n => {
+    n = limita(n, 1, tot); if (n === attuale && n === voluta) return;
+    mostra(n); voluta = n;
+    if (!rafPag) rafPag = requestAnimationFrame(() => { rafPag = 0; if (D.v && D.v.currentPageNumber !== voluta) D.v.currentPageNumber = voluta; });
+  };
+  const daPunto = x => { const r = binario.getBoundingClientRect(); return Math.round(limita((x - r.left) / Math.max(1, r.width), 0, 1) * (tot - 1)) + 1; };
+  binario.addEventListener('pointerdown', e => {
+    e.preventDefault(); trascina = e.pointerId; try { binario.setPointerCapture(e.pointerId); } catch {}
+    binario.classList.add('attivo'); bolla.hidden = false;
+    const n = daPunto(e.clientX); vaiA(n); anteprimaDi(n);
+  });
+  binario.addEventListener('pointermove', e => { if (trascina !== e.pointerId) return; e.preventDefault(); const n = daPunto(e.clientX); if (n !== attuale) { vaiA(n); anteprimaDi(n); } });
+  const lascia = e => { if (trascina !== e.pointerId) return; trascina = null; binario.classList.remove('attivo'); bolla.hidden = true; };
+  binario.addEventListener('pointerup', lascia); binario.addEventListener('pointercancel', lascia);
+  binario.addEventListener('keydown', e => {
+    const passi = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: 10, PageUp: -10 };
+    if (e.key in passi) { e.preventDefault(); vaiA(attuale + passi[e.key]); }
+    else if (e.key === 'Home') { e.preventDefault(); vaiA(1); } else if (e.key === 'End') { e.preventDefault(); vaiA(tot); }
+    else if (e.key === 'Escape') { e.preventDefault(); chiudiScorri(); }
+  });
+  const fuori = e => { if (!barra.contains(e.target) && !e.target.closest?.('.indicatore, .indicatore-intero')) chiudiScorri(); };
+  let chiuso = false;
+  const chiusura = () => {
+    if (chiuso) return; chiuso = true;
+    document.removeEventListener('pointerdown', fuori, true);
+    cancelAnimationFrame(rafPag); barra.remove(); scorri = null;
+    for (const b of D.radice?.querySelectorAll('.indicatore, .indicatore-intero') || []) b.setAttribute('aria-expanded', 'false');
+  };
+  const chiudiLivello = apriLivello(chiusura);
+  scorri = { chiudi: () => { chiudiLivello(); chiusura(); }, aggiorna: n => { if (trascina === null && n !== attuale) { voluta = n; mostra(n); } } };
+  for (const b of D.radice.querySelectorAll('.indicatore, .indicatore-intero')) b.setAttribute('aria-expanded', 'true');
+  setTimeout(() => document.addEventListener('pointerdown', fuori, true), 0);
+  mostra(attuale);
+  binario.focus({ preventScroll: true });
+}
+function copiaTela(c) { const n = el('canvas', { width: c.width, height: c.height, style: { width: c.style.width, height: c.style.height } }); n.getContext('2d').drawImage(c, 0, 0); return n; }
 const salvaPosizione = rimanda(async () => {
   const s = D.scheda; if (!s || !D.v) return;
   s.pagina = D.v.currentPageNumber; s.aperto = Date.now();
@@ -73,6 +160,7 @@ export async function vaiAPagina() {
 let barraCerca = null;
 export function cerca() {
   if (!D.doc) return;
+  chiudiScorri();
   if (barraCerca) { barraCerca.querySelector('input').focus(); barraCerca.querySelector('input').select(); return; }
   const campo = el('input', { type: 'search', placeholder: 'Cerca nel testo', 'aria-label': 'Cerca nel testo', enterkeyhint: 'search' });
   const esito = el('span.esito', { role: 'status' });
@@ -186,7 +274,7 @@ function tasti(e) {
   if (ctrl && (e.key === '+' || e.key === '=')) { e.preventDefault(); ingrandisci(1.1); return; }
   if (ctrl && e.key === '-') { e.preventDefault(); ingrandisci(1 / 1.1); return; }
   if (D.strumenti?.tasto?.(e)) return;
-  if (e.key === 'Escape') { if (chiudiCerca()) { e.preventDefault(); return; } if (D.intero) { e.preventDefault(); schermoIntero(false); return; } }
+  if (e.key === 'Escape') { if (chiudiScorri() || chiudiCerca()) { e.preventDefault(); return; } if (D.intero) { e.preventDefault(); schermoIntero(false); return; } }
   if (e.key === 'F11' || ((e.key === 'f' || e.key === 'F') && D.stato === 'lettura' && !ctrl && !e.altKey)) { e.preventDefault(); schermoIntero(); return; }
   if (ctrl || e.altKey) return;
   const c = D.contenitore, h = c.clientHeight;
@@ -204,7 +292,8 @@ function menuAperto(ancora) {
   const s = D.scheda;
   menu(ancora, [
     { testo: 'Cerca nel testo', icona: 'lente', fai: cerca },
-    { testo: 'Vai alla pagina', icona: 'vai', valore: D.v ? D.v.currentPageNumber + ' di ' + D.doc.numPages : '', fai: vaiAPagina },
+    { testo: 'Vai alla pagina', icona: 'vai', valore: D.v ? D.v.currentPageNumber + ' / ' + D.doc.numPages : '', fai: vaiAPagina },
+    { testo: 'Scorri le pagine', icona: 'pagine', fai: apriScorri },
     { testo: 'Pagine', icona: 'pagine', fai: () => emetti('azione:pagine') },
     { testo: 'Aggiungi pagine o documenti', icona: 'inserisci', fai: () => emetti('azione:inserisci', { dopo: (D.v?.currentPageNumber || 1) - 1 }) },
     { testo: 'Sfondo del foglio', icona: 'sfondo', fai: () => emetti('azione:sfondo') },
@@ -238,16 +327,17 @@ export async function apri(idd, { ricarica = false } = {}) {
   const contenitore = el('div.visore.lettura', { tabindex: '-1' }, el('div.pdfViewer'));
   const scriviBtn = el('button.tondo.scrivi', { type: 'button', 'aria-label': 'Scrivi', title: 'Scrivi', hidden: true, onclick: () => impostaStato('scrittura', { daUtente: true }) }, icona('penna'));   // compare a documento pronto
   const zona = el('div.zona', null, contenitore, scriviBtn, el('div.copertura', { testo: 'Apro il documento' }));
-  const titoli = el('button.titoli', { type: 'button', title: 'Rinomina', onclick: rinominaAperto }, el('span.titolo', { testo: s.nome }), el('span.salvataggio'));
+  const titoli = el('button.titoli', { type: 'button', title: 'Rinomina', onclick: rinominaAperto }, el('span.titolo', { testo: s.nome, translate: 'no' }), el('span.salvataggio'));
   const puntini = bottoneIcona('puntini', 'Altre azioni', e => menuAperto(e.currentTarget));
   const testa = el('header.testa-doc', null,
     bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), titoli,
-    el('button.indicatore', { type: 'button', onclick: vaiAPagina, testo: '- / -' }),
+    el('button.indicatore', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false' }),
     bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
   const esciIntero = el('button.esci-intero', { type: 'button', 'aria-label': 'Esci dallo schermo intero', title: 'Esci dallo schermo intero (Esc)', hidden: true, onclick: () => schermoIntero(false) }, icona('finestra'));
-  zona.append(esciIntero);
+  const indicatoreIntero = el('button.indicatore-intero', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false', hidden: true });
+  zona.append(esciIntero, indicatoreIntero);
   D.radice = el('div.documento' + (D.intero ? '.intero' : ''), null, testa, zona);
-  if (D.intero) esciIntero.hidden = false;
+  if (D.intero) esciIntero.hidden = indicatoreIntero.hidden = false;
   D.contenitore = contenitore;
   $('#app').replaceChildren(D.radice);
   document.title = s.nome + ' - plico';
@@ -283,7 +373,22 @@ export async function apri(idd, { ricarica = false } = {}) {
     zona.querySelector('.copertura')?.remove();
   });
   D.bus.on('pagechanging', () => { aggiornaIndicatore(); salvaPosizione(); });
-  new ResizeObserver(() => { const v = D.v; if (v && ['auto', 'page-width', 'page-fit'].includes(v.currentScaleValue)) v.currentScaleValue = v.currentScaleValue; }).observe(contenitore);
+  // 2.4: si riadatta la misura solo se cambia la larghezza (o, per "pagina intera", anche l'altezza). Entrando e uscendo dallo
+  // schermo intero, e quando le barre di sistema compaiono, cambia quasi sempre solo l'altezza: prima ogni volta pdf.js
+  // ridisegnava tutte le pagine e le tele dei segni, e si vedevano dei lampi.
+  let misura = { w: contenitore.clientWidth, h: contenitore.clientHeight }, rafMisura = 0;
+  new ResizeObserver(() => {
+    if (rafMisura) return;
+    rafMisura = requestAnimationFrame(() => {
+      rafMisura = 0;
+      const v = D.v, w = contenitore.clientWidth, h = contenitore.clientHeight;
+      if (!v || !w || !h) return;
+      const cambiaW = Math.abs(w - misura.w) > 1, cambiaH = Math.abs(h - misura.h) > 1;
+      misura = { w, h };
+      if (!cambiaW && !(cambiaH && v.currentScaleValue === 'page-fit')) return;
+      if (['auto', 'page-width', 'page-fit'].includes(v.currentScaleValue)) v.currentScaleValue = v.currentScaleValue;
+    });
+  }).observe(contenitore);
   D.bus.on('updatefindmatchescount', esitoRicerca);
   D.bus.on('updatefindcontrolstate', esitoRicerca);
   D.bus.on('pagerendered', e => D.strumenti?.paginaPronta(e));
@@ -309,7 +414,7 @@ export async function apri(idd, { ricarica = false } = {}) {
 export async function chiudi({ silenzioso = false } = {}) {
   if (!D.aperto && !D.compito) return;
   const s = D.scheda, password = D.password;
-  chiudiCerca();
+  chiudiCerca(); chiudiScorri(); anteprime.clear();
   if (guardiaDoc && !silenzioso) { const g = guardiaDoc; guardiaDoc = null; g(); }   // ricaricando, la guardia resta
   if (D.intero && !silenzioso) await schermoIntero(false);
   try { await D.strumenti?.chiudi(); } catch (e) { console.error(e); }

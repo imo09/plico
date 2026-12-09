@@ -1,5 +1,5 @@
 // Sincronizzazione con Dropbox (sezione L): giro, unione, stato. Si accende solo con la chiave dell'app.
-import { el, emetti, ascolta, rimanda, oraBreve, nomePulito, sha16, data, id as nuovoId } from './20-base.js';
+import { el, emetti, ascolta, rimanda, oraBreve, nomePulito, sha16, data, id as nuovoId, INGLESE } from './20-base.js';
 import { avviso, conferma, interruttore, foglio } from './25-interfaccia.js';
 import { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta } from './30-archivio.js';
 import { impacchetta, spacchetta, pulito } from './36-segni.js';
@@ -181,7 +181,7 @@ async function passi() {
 // punto 160: l'originale è cambiato qui e su Dropbox; quello di qui resta come documento nuovo
 async function copiaLocale(s, base, impronta) {
   const idd = nuovoId(), ora = Date.now(), segni = await segniDi(s.id);
-  const n = { ...s, id: idd, nome: s.nome + ' (copia del ' + data(ora) + ')', impronta, peso: base.size, creato: ora, modificato: ora, aperto: ora };
+  const n = { ...s, id: idd, nome: s.nome + (INGLESE ? ' (copy of ' : ' (copia del ') + data(ora) + ')', impronta, peso: base.size, creato: ora, modificato: ora, aperto: ora };
   await insieme([{ archivio: 'documenti', valore: n }, { archivio: 'basi', valore: base, chiave: idd },
     ...segni.map(x => ({ archivio: 'segni', valore: { ...pulito(x), doc: idd, chiave: idd + ':' + x.id } }))]);
   L.docs.set(idd, n);

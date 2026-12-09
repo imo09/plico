@@ -28,7 +28,7 @@ const SPIEGA = {
 export const nomeColore = h => [...COLORI_PENNA, ...COLORI_EVID].find(c => c[0] === h)?.[1] || h;
 export const EXTRA = {};   // strumenti registrati da 66-strumenti.js: testo, seleziona, evidenziaTesto, inserisci
 
-export const S = { attivo: false, tele: new Map(), viva: null, cv: null, zona: null, barra: null, opzioni: null, tratto: null, puntatori: new Map(),
+export const S = { volo: null, attivo: false, tele: new Map(), viva: null, cv: null, zona: null, barra: null, opzioni: null, tratto: null, puntatori: new Map(),
   ultimaPenna: -1e9, pennaGiu: false, fatti: [], rifatti: [], daSalvare: new Map(), gesto: null, mano: null, inerzia: 0, errore: null, tastoSospeso: false, gommaAlternata: false };
 
 // ---------- impostazioni degli strumenti ----------
@@ -44,18 +44,20 @@ export async function scegliStrumento(n) {
 }
 export async function scegliColore(hex) {
   if (strumento() === 'gomma') await impostaL('strumento', 'penna');
-  if (EXTRA[strumento()]?.colore?.(hex)) { disegnaBarra(); if (S.opzioni) apriOpzioni(); return; }
+  if (EXTRA[strumento()]?.colore?.(hex)) { disegnaBarra(); chiudiOpzioni(); return; }
   const k = chiaveColore(), c = colori(), r = recenti();
   c[k] = hex; r[k] = [hex, ...(r[k] || []).filter(x => x !== hex)].slice(0, 3);
   await impostaL('colori', c); await impostaL('coloriRecenti', r);
   EXTRA[strumento()]?.cambiato?.();
-  disegnaBarra(); if (S.opzioni) apriOpzioni();
+  disegnaBarra(); chiudiOpzioni();   // 2.4: la tavolozza sparisce appena scelto
 }
-async function scegliSpessore(v) { const k = chiaveColore(), s = spessori(); s[k === 'evidenziatore' ? 'evidenziatore' : 'penna'] = v; await impostaL('spessori', s); disegnaBarra(); if (S.opzioni) apriOpzioni(); }
+async function scegliSpessore(v) { const k = chiaveColore(), s = spessori(); s[k === 'evidenziatore' ? 'evidenziatore' : 'penna'] = v; await impostaL('spessori', s); disegnaBarra(); chiudiOpzioni(); }
 
 // ---------- tele (punti 135-137, 135b; revisione 3: solo le pagine in vista) ----------
 // al massimo 3 pagine con le tele e 8 milioni di pixel per tela: sul tablet la memoria grafica resta sotto i 100 MB circa
-const MAX_PIXEL = 8388608, MAX_PAGINE = 3;
+// 2.4: fino a 6 pagine in vista (schermo intero, pagine rimpicciolite): con 3 le tele della quarta pagina visibile si
+// liberavano e si ricreavano a ogni scorrimento, e i segni lampeggiavano. Su tablet e telefono 4 milioni di pixel per tela.
+const MAX_PIXEL = matchMedia('(pointer: coarse)').matches ? 4194304 : 8388608, MAX_PAGINE = 6;
 function crea(classe) { return el('canvas.tela.' + classe, { 'aria-hidden': 'true', style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' } }); }
 function libera(t) { for (const c of [t.penna, t.ev]) if (c) { c.width = c.height = 0; c.remove(); } }
 const segniPagina = i => D.segni.filter(s => s.pagina === i && !s.eliminato);
@@ -436,10 +438,17 @@ function menuAltri(ancora) {
     { testo: 'Firma', icona: 'firma', fai: () => EXTRA.inserisci?.firma() }
   ], { titolo: 'Altri strumenti' });
 }
+// 2.4: la barra sta su uno dei quattro lati. Tablet e PC: latoBarra (predefinito a destra); telefono: latoBarraTel (in basso).
+export const LATI = ['destra', 'sinistra', 'alto', 'basso'];
+export const latoBarra = () => { const v = stretta() ? L.imp.latoBarraTel : L.imp.latoBarra; return LATI.includes(v) ? v : stretta() ? 'basso' : 'destra'; };
+function mettiLato(b, lato) {
+  for (const x of LATI) b.classList.toggle(x, x === lato);
+  b.classList.toggle('orizzontale', lato === 'alto' || lato === 'basso');
+}
 export function disegnaBarra() {
   const b = S.barra; if (!b) return;
   const stretto = stretta(), st = strumento(), k = chiaveColore(), attuale = colori()[k];
-  b.classList.toggle('sinistra', L.imp.latoBarra === 'sinistra');
+  if (!S.volo) { const lato = latoBarra(); mettiLato(b, lato); if (S.zona && S.attivo) S.zona.dataset.barra = lato; }
   const strum = n => el('button.strumento', { type: 'button', 'aria-label': NOMI[n], title: NOMI[n] + ' (' + TASTI[n] + ')', 'aria-pressed': String(st === n),
     onclick: () => (st === n ? (S.opzioni ? chiudiOpzioni() : apriOpzioni()) : scegliStrumento(n)) }, icona(ICONE[n]));
   const sep = () => el('span.sep', { 'aria-hidden': 'true' });
@@ -508,7 +517,7 @@ export function apriOpzioni() {
     o.append(campioneTratto(attuale, sp, ev));
     o.append(tinte(ev ? COLORI_EVID : COLORI_PENNA, attuale));
     if (st === 'forma') o.append(el('div.fila', { role: 'group', 'aria-label': 'Forma' }, FORME.map(([f, n]) =>
-      el('button.taglia', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String((L.imp.forma || 'rettangolo') === f), onclick: async () => { await impostaL('forma', f); apriOpzioni(); } }, icona('forma-' + f)))));
+      el('button.taglia', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String((L.imp.forma || 'rettangolo') === f), onclick: async () => { await impostaL('forma', f); chiudiOpzioni(); } }, icona('forma-' + f)))));
     o.append(el('div.fila', { role: 'group', 'aria-label': 'Spessore' }, SPESSORI[ks].map((v, i) => {
       const d = ev ? 8 + i * 4 : 4 + i * 3;
       return el('button.taglia', { type: 'button', 'aria-label': 'Spessore ' + (i + 1) + ' di 5', 'aria-pressed': String(Math.abs(v - sp) < 0.01), onclick: () => scegliSpessore(v) },
@@ -526,22 +535,99 @@ export function apriOpzioni() {
   } else if (st === 'testo') {
     const c = EXTRA.testo?.attuale?.() || { corpo: corpo(), colore: attuale };
     o.append(el('div.fila', { role: 'group', 'aria-label': 'Dimensione' }, CORPI.map(v => el('button.taglia', { type: 'button', 'aria-label': 'Dimensione ' + v + ' punti', 'aria-pressed': String(v === c.corpo),
-      onclick: async () => { if (!EXTRA.testo?.corpo?.(v)) await impostaL('corpo', v); apriOpzioni(); disegnaBarra(); } }, el('span.lettera', { style: { fontSize: Math.round(v * 0.9 + 4) + 'px' }, testo: 'A' })))));
+      onclick: async () => { if (!EXTRA.testo?.corpo?.(v)) await impostaL('corpo', v); chiudiOpzioni(); disegnaBarra(); } }, el('span.lettera', { style: { fontSize: Math.round(v * 0.9 + 4) + 'px' }, testo: 'A' })))));
     o.append(tinte(COLORI_PENNA, c.colore));
   } else if (st === 'gomma') {
     o.append(el('button.btn', { type: 'button', onclick: cancellaPagina }, icona('cestino'), 'Cancella i segni di questa pagina'));
     o.append(el('p.nota-tav', { testo: tastoPenna() === 'nessuno' ? 'Il tasto della penna non fa nulla: lo cambi nelle Impostazioni.' : tastoPenna() === 'alterna' ? 'Premi una volta il tasto della penna, vicino allo schermo, per passare alla gomma e tornare indietro.' : 'Con la penna basta tenere premuto il tasto laterale.' }));
   }
-  if (!stretta()) {   // accanto allo strumento attivo
-    const btn = S.barra.querySelector('[aria-pressed="true"]:not(.dito):not(.colore)');
-    o.style.top = Math.max(16, Math.min((btn ? btn.offsetTop + S.barra.offsetTop - 8 : 16), S.zona.clientHeight - 460)) + 'px';
-    o.classList.toggle('sinistra', L.imp.latoBarra === 'sinistra');
-  }
+  const lato = latoBarra();
+  for (const x of LATI) o.classList.toggle(x, x === lato);
   S.zona.append(o); S.opzioni = o;
+  if (!stretta()) {   // accanto allo strumento attivo, dal lato libero della barra
+    const btn = S.barra.querySelector('[aria-pressed="true"]:not(.dito):not(.colore)') || S.barra.querySelector('.strumento');
+    const z = S.zona.getBoundingClientRect(), rb = (btn || S.barra).getBoundingClientRect(), rbar = S.barra.getBoundingClientRect(), W = S.zona.clientWidth, H = S.zona.clientHeight;
+    if (lato === 'destra' || lato === 'sinistra') o.style.top = Math.max(16, Math.min(rb.top - z.top - 8, H - o.offsetHeight - 16)) + 'px';
+    else {
+      o.style.left = Math.max(16, Math.min(rb.left - z.left + rb.width / 2 - o.offsetWidth / 2, W - o.offsetWidth - 16)) + 'px';
+      if (lato === 'alto') o.style.top = (rbar.bottom - z.top + 12) + 'px'; else { o.style.top = 'auto'; o.style.bottom = (z.bottom - rbar.top + 12) + 'px'; }
+    }
+  }
   setTimeout(() => document.addEventListener('pointerdown', fuori, true), 0);
 }
 function fuori(e) { if (S.opzioni && !S.opzioni.contains(e.target) && !S.barra.contains(e.target) && !e.target.closest?.('.editor-testo')) chiudiOpzioni(); }
 export function chiudiOpzioni() { document.removeEventListener('pointerdown', fuori, true); S.opzioni?.remove(); S.opzioni = null; }
+
+// ---------- 2.4: barra trascinabile ----------
+// Tieni premuta la barra (anche sopra un pulsante) per circa mezzo secondo: si stacca e segue il dito, la penna o il mouse.
+// Mentre la porti assume già la forma del lato più vicino (orizzontale in alto e in basso, verticale ai lati); lasciata, si aggancia lì.
+const ATTESA_VOLO = 450;
+function latoVicino(x, y) {
+  const z = S.zona.getBoundingClientRect(), fx = (x - z.left) / z.width, fy = (y - z.top) / z.height;
+  const d = { sinistra: fx, destra: 1 - fx, alto: fy, basso: 1 - fy };
+  return Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+}
+function posizionaVolo(x, y) {
+  const v = S.volo, b = S.barra, z = S.zona.getBoundingClientRect(), lato = latoVicino(x, y);
+  if (lato !== v.lato) { v.lato = lato; mettiLato(b, lato); v.approdo.className = 'approdo ' + lato; }
+  const w = b.offsetWidth, h = b.offsetHeight;
+  b.style.left = Math.max(4, Math.min(x - z.left - w / 2, z.width - w - 4)) + 'px';
+  b.style.top = Math.max(4, Math.min(y - z.top - h / 2, z.height - h - 4)) + 'px';
+}
+function iniziaVolo(e) {
+  const b = S.barra; if (!b || !S.zona) return;
+  chiudiOpzioni();
+  S.volo = { id: e.pointerId, lato: latoBarra(), approdo: el('div.approdo.' + latoBarra(), { 'aria-hidden': 'true' }) };
+  S.zona.append(S.volo.approdo);
+  b.classList.add('in-volo');
+  try { b.setPointerCapture(e.pointerId); } catch {}
+  navigator.vibrate?.(12);
+  posizionaVolo(S.volo.x ?? e.clientX, S.volo.y ?? e.clientY);
+}
+function fineVolo(annulla = false) {
+  const v = S.volo; if (!v) return;
+  S.volo = null;
+  v.approdo.remove();
+  const b = S.barra; if (!b) return;
+  const prima = b.getBoundingClientRect();
+  b.classList.remove('in-volo'); b.style.left = b.style.top = '';
+  if (!annulla) {
+    const chiave = stretta() ? 'latoBarraTel' : 'latoBarra';
+    if (L.imp[chiave] !== v.lato) { impostaL(chiave, v.lato); avviso({ destra: 'Barra a destra', sinistra: 'Barra a sinistra', alto: 'Barra in alto', basso: 'Barra in basso' }[v.lato]); }
+    L.imp[chiave] = v.lato;
+  }
+  disegnaBarra();
+  if (annulla) return;
+  const dopo = b.getBoundingClientRect();   // aggancio con un breve scivolamento (FLIP)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && dopo.width) {
+    const base = getComputedStyle(b).transform, pre = base && base !== 'none' ? base + ' ' : '';
+    b.animate([{ transform: pre + `translate(${prima.left - dopo.left}px, ${prima.top - dopo.top}px)`, opacity: 0.85 }, { transform: pre + 'translate(0, 0)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+function trascinabile(b) {
+  let attesa = 0, giu = null, saltaClic = false;
+  const ferma = () => { clearTimeout(attesa); attesa = 0; };
+  b.addEventListener('pointerdown', e => {
+    if (S.volo || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    giu = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    ferma();
+    attesa = setTimeout(() => { attesa = 0; if (!giu) return; saltaClic = true; S.volo = null; iniziaVolo({ pointerId: giu.id, clientX: giu.x, clientY: giu.y }); }, ATTESA_VOLO);
+  });
+  b.addEventListener('pointermove', e => {
+    if (S.volo && e.pointerId === S.volo.id) { e.preventDefault(); posizionaVolo(e.clientX, e.clientY); return; }
+    if (giu && e.pointerId === giu.id) { if (Math.hypot(e.clientX - giu.x, e.clientY - giu.y) > 10) { ferma(); giu = null; } else { giu.x = e.clientX; giu.y = e.clientY; } }
+  });
+  const su = e => {
+    ferma(); giu = null;
+    if (S.volo && e.pointerId === S.volo.id) { e.preventDefault(); if (e.type === 'pointercancel') fineVolo(true); else { posizionaVolo(e.clientX, e.clientY); fineVolo(); } }
+  };
+  b.addEventListener('pointerup', su); b.addEventListener('pointercancel', su);
+  b.addEventListener('lostpointercapture', e => { if (S.volo && e.pointerId === S.volo.id) fineVolo(); });
+  b.addEventListener('click', e => { if (saltaClic) { e.preventDefault(); e.stopPropagation(); saltaClic = false; } }, true);
+  b.addEventListener('pointerdown', () => { saltaClic = false; }, true);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('touchmove', e => { if (S.volo || attesa) e.preventDefault(); }, { passive: false });
+}
 
 // ---------- tasti in Scrittura (punto 63) ----------
 function tasto(e) {
@@ -554,7 +640,7 @@ function tasto(e) {
   if (ctrl || e.altKey) return false;
   const per = { p: 'penna', e: 'evidenziatore', g: 'gomma', f: 'forma', t: 'testo', s: 'seleziona' };
   if (per[k]) { scegliStrumento(per[k]); return true; }
-  if (e.key === 'Escape') { e.preventDefault(); if (S.opzioni) chiudiOpzioni(); else if (EXTRA.seleziona?.svuota?.()) {} else impostaStato('lettura', { daUtente: true }); return true; }
+  if (e.key === 'Escape') { e.preventDefault(); if (S.volo) fineVolo(true); else if (S.opzioni) chiudiOpzioni(); else if (EXTRA.seleziona?.svuota?.()) {} else impostaStato('lettura', { daUtente: true }); return true; }
   return false;
 }
 
@@ -565,8 +651,9 @@ D.strumenti = {
     S.zona = zona; S.tele.clear(); S.fatti = []; S.rifatti = []; S.tratto = null; S.puntatori.clear(); S.mano = null; S.gesto = null;
     S.viva = el('canvas.tela-viva', { 'aria-hidden': 'true' });
     S.cv = S.viva.getContext('2d');
-    S.barra = el('div.barra-strumenti', { role: 'toolbar', 'aria-label': 'Strumenti di scrittura', hidden: true });
+    S.barra = el('div.barra-strumenti', { role: 'toolbar', 'aria-label': 'Strumenti di scrittura', title: 'Tieni premuta la barra per spostarla', hidden: true });
     zona.append(S.viva, S.barra);
+    trascinabile(S.barra);
     misuraViva();
     osservaZona?.disconnect(); osservaZona = new ResizeObserver(() => { misuraViva(); disegnaBarra(); aggiornaTeleDopo(); }); osservaZona.observe(zona);
     const c = D.contenitore;
@@ -577,7 +664,7 @@ D.strumenti = {
     c.addEventListener('scroll', aggiornaTeleDopo, { passive: true });
   },
   attiva() { S.attivo = true; S.barra.hidden = false; disegnaBarra(); },
-  disattiva() { if (S.tratto) chiudiTratto(); EXTRA[strumento()]?.lascia?.(); S.attivo = false; if (S.barra) S.barra.hidden = true; chiudiOpzioni(); fermaInerzia(); },
+  disattiva() { if (S.tratto) chiudiTratto(); EXTRA[strumento()]?.lascia?.(); fineVolo(true); S.attivo = false; if (S.barra) S.barra.hidden = true; if (S.zona) delete S.zona.dataset.barra; chiudiOpzioni(); fermaInerzia(); },
   iniziaDa(e) { if (S.attivo && !S.tratto && e.pointerType === 'pen') giu(e); },
   paginaPronta() { aggiornaTeleDopo(); }, tasto, salvaOra,
   scalaCambiata() { if (S.tratto && !S.tratto.gomma) chiudiTratto(); aggiornaTeleDopo(); },
@@ -591,7 +678,7 @@ D.strumenti = {
     if (S.tratto) chiudiTratto();
     EXTRA.testo?.conferma?.(); EXTRA.seleziona?.svuota?.();
     salvaDopo.subito(); await salvaOra();
-    chiudiOpzioni(); fermaInerzia(); osservaZona?.disconnect(); osservaZona = null;
+    fineVolo(true); chiudiOpzioni(); fermaInerzia(); osservaZona?.disconnect(); osservaZona = null;
     for (const t of S.tele.values()) libera(t);
     S.tele.clear(); S.attivo = false; S.barra = null; S.viva = null; S.cv = null; S.zona = null; S.fatti = []; S.rifatti = [];
     if (S.errore) { S.errore(); S.errore = null; }
