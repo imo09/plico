@@ -177,3 +177,47 @@ export function riconosci(punti, tolleranza = 0.09) {
   if (err > tolleranza || lung < 0.8 * per || lung > 1.6 * per) return null;
   return { tipo, a: [x0, y0], b: [x1, y1] };
 }
+
+// ---- aggiunte della 2.6: gomma puntuale ----
+// toglie dal segno solo la parte coperta dalla gomma, un cerchio di "raggio" che va da (ax, ay) a (bx, by) in punti PDF.
+// Torna null se la gomma non lo tocca (o se il segno non si taglia: testi e immagini), altrimenti l'elenco dei pezzi che
+// restano, senza id (anche vuoto). I tagli cadono sul bordo della gomma anche fra due punti lontani.
+export function ritaglia(s, ax, ay, bx, by, raggio) {
+  if (s.eliminato || !(s.punti || s.riquadri)) return null;
+  const q = v => Math.round(v * 100) / 100, copia = campi => { const o = { ...pulito(s), ...campi }; for (const k of ['id', 'doc', 'chiave', 'modificato', 'eliminato', 'forma']) delete o[k]; return o; };
+  if (s.riquadri) {   // evidenziazione del testo: si accorcia o si divide in orizzontale
+    const x0 = Math.min(ax, bx) - raggio, x1 = Math.max(ax, bx) + raggio, y0 = Math.min(ay, by) - raggio, y1 = Math.max(ay, by) + raggio, out = []; let toccato = false;
+    for (const r of s.riquadri) {
+      if (r[2] <= x0 || r[0] >= x1 || r[3] <= y0 || r[1] >= y1) { out.push(r); continue; }
+      toccato = true;
+      if (x0 - r[0] > 1) out.push([r[0], r[1], q(x0), r[3]]);
+      if (r[2] - x1 > 1) out.push([q(x1), r[1], r[2], r[3]]);
+    }
+    return toccato ? (out.length ? [copia({ riquadri: out })] : []) : null;
+  }
+  const r = raggio + (s.spessore || 0) / 2, p = s.punti, n = p.length / 3, [mx0, my0, mx1, my1] = rettDi(s);
+  if (Math.max(ax, bx) + raggio < mx0 || Math.min(ax, bx) - raggio > mx1 || Math.max(ay, by) + raggio < my0 || Math.min(ay, by) - raggio > my1) return null;
+  const dentro = (x, y) => distanzaSegmento(x, y, ax, ay, bx, by) < r;
+  const pezzi = []; let pezzo = [], era = dentro(p[0], p[1]), toccato = era;
+  const chiudi = () => { if (pezzo.length) pezzi.push(pezzo); pezzo = []; };
+  if (!era) pezzo.push(p[0], p[1], p[2]);
+  for (let i = 1; i < n; i++) {
+    const [x0, y0, p0, x1, y1, p1] = p.subarray(3 * i - 3, 3 * i + 3), l = Math.hypot(x1 - x0, y1 - y0);
+    const P = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, p0 + (p1 - p0) * t];
+    const passi = distanzaSegmento((x0 + x1) / 2, (y0 + y1) / 2, ax, ay, bx, by) > r + l / 2 ? 1 : Math.max(1, Math.ceil(l / (r / 4)));
+    for (let k = 1; k <= passi; k++) {
+      const ora = dentro(...P(k / passi));
+      if (ora !== era) {   // il bordo della gomma sta fra questi due campioni: si cerca per bisezione
+        let a = (k - 1) / passi, b = k / passi;
+        for (let j = 0; j < 7; j++) { const m = (a + b) / 2; if (dentro(...P(m)) === era) a = m; else b = m; }
+        pezzo.push(...P(era ? b : a)); if (ora) chiudi();
+        toccato = true; era = ora;
+      }
+    }
+    if (!era) pezzo.push(x1, y1, p1);
+  }
+  chiudi();
+  if (!toccato) return null;
+  const lungo = a => { let l = 0; for (let i = 3; i < a.length; i += 3) l += Math.hypot(a[i] - a[i - 3], a[i + 1] - a[i - 2]); return l; };
+  return pezzi.filter(a => a.length >= 6 && lungo(a) > 0.8).map(a => copia({ punti: arrotonda(new Float32Array(a)) }));
+}

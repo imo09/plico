@@ -31,6 +31,8 @@ for (const f of moduli) {
   if (/^export\s/m.test(t)) throw new Error(`${f}: export non riconosciuto. Usa: export function / const / class Nome`);
   js += `\n// ---- ${f} ----\n__m[${JSON.stringify(f)}] = await (async () => {\n${t}\nreturn { ${nomi.join(', ')} };\n})();\n`;
 }
+// 2.6: le righe di solo commento restano nei sorgenti e non nella pagina (circa 35 KB in meno); le note di licenza restano
+js = js.replace(/^[ \t]*\/\/(?!.*(?:licenza|Copyright|----)).*\n/gm, '');
 if (/<\/script/i.test(js)) throw new Error('Il codice contiene "</script": spezza la stringa in due');
 
 // 3. guscio: stile e codice entrano nella pagina, il service worker riceve la versione
