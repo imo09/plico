@@ -83,8 +83,8 @@ export async function aggiungiDopo(k, spec = sfondoProposto(k), quante = 1, vaiA
     i => (i <= k ? i : i + quante), n + quante, { sfondi: rimappa(sfondiDi(D.scheda), i => (i <= k ? i : i + quante), n + quante, aggiunte), vaiA });
 }
 // ---------- 2.6: in fondo al documento, continuando a trascinare, si aggiungono fogli uguali all'ultimo ----------
-// In Scrittura sempre (il trascinamento lo misura 65-scrittura.js); in Lettura solo se l'ultima pagina è un foglio di plico,
-// così chi arriva in fondo a un PDF da leggere non aggiunge pagine per sbaglio. Oltre la soglia ogni tratto in più è un foglio in più.
+// In Scrittura il trascinamento lo misura 65-scrittura.js, in Lettura gli eventi qui sotto. Vale anche per i PDF importati, per prendere
+// appunti in coda: il foglio ha il formato dell'ultima pagina e lo sfondo predefinito. Oltre la soglia ogni tratto in più è un foglio in più.
 const SOGLIA = 110, PASSO = 80, MASSIMO = 5;
 let tiro = 0, nodoTiro = null, occupato = false;
 const fogliTirati = () => (tiro < SOGLIA ? 0 : Math.min(MASSIMO, 1 + Math.floor((tiro - SOGLIA) / PASSO)));
@@ -118,7 +118,7 @@ D.fondo = {
 };
 ascolta('documento:aperto', () => {
   const c = D.contenitore; let y = null; togliTiro();
-  c.addEventListener('touchstart', e => { if (D.stato !== 'lettura') return; if (e.touches.length > 1) D.fondo.lascia(true); y = e.touches.length === 1 && sfondiDi(D.scheda).at(-1) ? e.touches[0].clientY : null; }, { passive: true });
+  c.addEventListener('touchstart', e => { if (D.stato !== 'lettura') return; if (e.touches.length > 1) D.fondo.lascia(true); y = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
   c.addEventListener('touchmove', e => { if (y === null || D.stato !== 'lettura') return; const q = e.touches[0].clientY; D.fondo.tira(y - q); y = q; }, { passive: true });
   c.addEventListener('touchend', () => { if (D.stato === 'lettura' && y !== null) { y = null; D.fondo.lascia(); } });
   c.addEventListener('touchcancel', () => { if (y !== null) { y = null; D.fondo.lascia(true); } });

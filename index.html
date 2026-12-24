@@ -5825,7 +5825,7 @@ D.fondo = {
 };
 ascolta('documento:aperto', () => {
   const c = D.contenitore; let y = null; togliTiro();
-  c.addEventListener('touchstart', e => { if (D.stato !== 'lettura') return; if (e.touches.length > 1) D.fondo.lascia(true); y = e.touches.length === 1 && sfondiDi(D.scheda).at(-1) ? e.touches[0].clientY : null; }, { passive: true });
+  c.addEventListener('touchstart', e => { if (D.stato !== 'lettura') return; if (e.touches.length > 1) D.fondo.lascia(true); y = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
   c.addEventListener('touchmove', e => { if (y === null || D.stato !== 'lettura') return; const q = e.touches[0].clientY; D.fondo.tira(y - q); y = q; }, { passive: true });
   c.addEventListener('touchend', () => { if (D.stato === 'lettura' && y !== null) { y = null; D.fondo.lascia(); } });
   c.addEventListener('touchcancel', () => { if (y !== null) { y = null; D.fondo.lascia(true); } });

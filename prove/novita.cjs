@@ -82,18 +82,21 @@ async function prova(nome, f) { try { await f(); console.log('ok   ' + nome); } 
     await dita(p, [via(400, 700, 400, 410), via(500, 700, 500, 410)]); await p.waitForFunction(() => document.querySelectorAll('.page').length === 5); await pronto(p);
     await p.click('.avviso-azione'); await p.waitForFunction(() => document.querySelectorAll('.page').length === 2); await pronto(p);
   });
-  await prova('in Lettura lo stesso gesto col dito vero aggiunge un foglio; su un PDF importato no', async () => {
-    const cdp = await p.context().newCDPSession(p), tocco = async (y0, y1) => {
+  await prova('in Lettura lo stesso gesto col dito vero aggiunge un foglio, anche in coda a un PDF importato', async () => {
+    const cdp = await p.context().newCDPSession(p), tocco = async (y0, y1) => {   // a sinistra: al centro in basso ci sono gli avvisi
       await p.evaluate(() => { const c = document.querySelector('.visore'); c.scrollTop = c.scrollHeight; }); await p.waitForTimeout(300);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 500, y: y0 }] });
-      for (let k = 1; k <= 20; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 500, y: y0 + (y1 - y0) * k / 20 }] }); await p.waitForTimeout(20); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: y0 }] });
+      for (let k = 1; k <= 20; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: y0 + (y1 - y0) * k / 20 }] }); await p.waitForTimeout(20); }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(900);
     };
     await p.click('.barra-strumenti [aria-label="Leggi"]'); await tocco(700, 540); await pronto(p); vero((await stato(p)).n === 3, 'pagine: ' + (await stato(p)).n);
     vero(!(await p.isVisible('.barra-strumenti')), 'passato a Scrittura');
     await p.goto(URL0 + '#libreria'); await p.waitForSelector('.libreria'); const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.testata .importa')]); await fc.setFiles(path.join(RADICE, 'esempi/prova.pdf'));
     await p.click('.scheda >> text=prova'); await pronto(p); if (await p.isVisible('.barra-strumenti')) await p.click('.barra-strumenti [aria-label="Leggi"]');
-    await tocco(700, 400); vero((await stato(p)).n === 4, 'PDF in lettura: ' + (await stato(p)).n);
+    await tocco(700, 640); vero((await stato(p)).n === 4, 'poco non basta: ' + (await stato(p)).n);
+    await tocco(700, 540); await pronto(p); vero((await stato(p)).n === 5, 'PDF in lettura: ' + (await stato(p)).n);
+    vero(!(await p.isVisible('.barra-strumenti')), 'PDF: passato a Scrittura'); await foto(p, 'pdf-coda');
+    await p.getByRole('button', { name: 'Annulla' }).click(); await p.waitForTimeout(900); await pronto(p); vero((await stato(p)).n === 4, 'Annulla: ' + (await stato(p)).n);
   });
   await prova('firma da PNG: fondo bianco tolto, salvata, ritrovata dopo la ricarica, inserita ed esportata', async () => {
     await scrivi(p);

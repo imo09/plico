@@ -6,7 +6,7 @@ Data: 24/12/2026. Gli handoff precedenti (`plico-handoff-2.0.0.md`, `plico-hando
 
 1. **Firma da PNG**: "Importa PNG" nella finestra Firma e in "Disegna la firma" legge uno o più PNG e li mette fra le firme salvate. Il fondo chiaro e opaco diventa trasparente, i bordi vuoti si tagliano, il lato lungo si riduce a 1200 pixel. Una firma importata si inserisce come immagine: si sposta, si ridimensiona, si ruota e si esporta come le altre.
 2. **Gomma**: la tavolozza della gomma ha due modi. "Segno intero" (in partenza, come prima) toglie tutto il segno toccato; "Solo dove passi" toglie soltanto la parte sotto il cerchio e divide il tratto in pezzi. Tre grandezze del cerchio, che si vede mentre si cancella. Un solo Annulla rimette tutto il gesto. Vale anche per la gomma accesa con il tasto della penna.
-3. **Fogli nuovi in fondo**: arrivati alla fine del documento, continuare a trascinare fa comparire l'anteprima del foglio che si aggiungerà; oltre 110 pixel, lasciando, si aggiunge un foglio con lo stesso formato e stile dell'ultimo. Insistendo se ne aggiungono altri, uno ogni 80 pixel, fino a 5. Un trascinamento breve non aggiunge nulla. In Scrittura funziona sempre; in Lettura solo se l'ultima pagina è un foglio di plico.
+3. **Fogli nuovi in fondo**: arrivati alla fine del documento, continuare a trascinare fa comparire l'anteprima del foglio che si aggiungerà; oltre 110 pixel, lasciando, si aggiunge un foglio con lo stesso formato e stile dell'ultimo. Insistendo se ne aggiungono altri, uno ogni 80 pixel, fino a 5. Un trascinamento breve non aggiunge nulla. Funziona in Scrittura e in Lettura, anche in coda ai PDF importati per prendere appunti: in quel caso il foglio ha il formato dell'ultima pagina e lo sfondo predefinito delle Impostazioni. L'avviso "Pagina aggiunta" ha Annulla.
 4. **Editor dei fogli**: "Modifica linee e scritte" nello sfondo del foglio e "Modifica" nei modelli personali aprono una finestra con il foglio in grande. Linee di separazione, testata, riquadri e scritte si scelgono con un tocco, si trascinano (a passi di 1 mm), si spostano con le frecce e si eliminano con Canc o con il cestino. Per ogni elemento: posizione in millimetri, colore, spessore, tratto continuo, tratteggiato o a puntini, duplica. Le linee aggiunte si allungano dai capi. Si aggiungono linee orizzontali e verticali, riquadri e scritte. Le righe del foglio seguono i separatori spostati. Annulla dentro la finestra.
 5. **Icone della barra**: evidenziatore e gomma ora sono diversi (pennarello con striscia gialla, gomma bicolore con briciole). Tutte le icone degli strumenti sono a colori, ferme, e si muovono una volta sola subito dopo la scelta. Con "riduci movimento" del sistema restano ferme.
 6. **Dita**: quando il dito scrive, due dita scorrono la pagina (con inerzia) senza ingrandire e tre dita ingrandiscono. Quando il dito non scrive, un dito scorre e due ingrandiscono, come prima. Un avviso, una volta sola, spiega le tre dita. Il segno iniziato dal primo dito si annulla da solo quando arriva il secondo.
@@ -29,11 +29,11 @@ Data: 24/12/2026. Gli handoff precedenti (`plico-handoff-2.0.0.md`, `plico-hando
 | `build.mjs` | Toglie dal pacchetto le righe di solo commento, per restare sotto 0,60 MB |
 | `prove/unita.test.mjs`, `prove/novita.cjs` | Prove nuove |
 
-## 3. Decisioni [proposte]
+## 3. Decisioni
 
 9. **Segno intero in partenza**: la gomma si comporta come nelle versioni precedenti finché non si sceglie "Solo dove passi"; la scelta si salva.
 10. **Tre dita solo quando il dito scrive**: con la penna attiva e il dito che scorre, due dita continuano a ingrandire.
-11. **PDF importati in Lettura**: il trascinamento in fondo non aggiunge fogli, per non cambiare un documento altrui mentre lo si legge.
+11. **PDF importati in Lettura**: il trascinamento in fondo aggiunge fogli anche lì, per gli appunti.
 
 ## 4. Da provare sul Galaxy Tab
 
