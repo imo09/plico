@@ -252,7 +252,7 @@ function muoviDueDita(a, b) {
   g.tr = { k: limita(Math.hypot(...v1) / (Math.hypot(...v0) || 1), 0.1, 10), r: aggancia(Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0])), ax: c0[0], ay: c0[1], dx: c1[0] - c0[0], dy: c1[1] - c0[1] };
   anteprima(g.tr);
 }
-function fineDueDita() { const g = SE.g; SE.g = null; if (!g) return; if (g.tr) conferma_(g.tr); else { nascondi(false); pulisciViva(); posizionaBox(); } }
+function fineDueDita(annulla) { const g = SE.g; SE.g = null; if (!g) return; if (g.tr && !annulla) conferma_(g.tr); else { nascondi(false); pulisciViva(); posizionaBox(); } }
 EXTRA.seleziona = {
   giu(e) {
     const p = paginaSotto(e.clientX, e.clientY);
@@ -439,6 +439,7 @@ function blocco() {
 }
 // la firma su una tela grande quanto i suoi tratti (k pixel per pixel del riquadro), fondo trasparente: anteprima e PNG
 function telaFirma(f, k = 2) {
+  if (f.img) return el('img.tela-firma', { src: f.img, alt: '' });
   const xs = [], ys = []; for (const t of f.tratti) for (let i = 0; i < t.p.length; i += 3) { xs.push(t.p[i]); ys.push(t.p[i + 1]); }
   const m = 6, x0 = Math.min(...xs) - m, y0 = Math.min(...ys) - m, w = Math.max(...xs) + m - x0, h = Math.max(...ys) + m - y0;
   const c = el('canvas.tela-firma', { width: Math.ceil(w * k), height: Math.ceil(h * k) }), ctx = c.getContext('2d');
@@ -446,6 +447,13 @@ function telaFirma(f, k = 2) {
   return c;
 }
 function inserisciFirma(firma) {
+  if (firma.img) {   // 2.6: firma importata da PNG: entra come immagine
+    const v = centroVisibile(); if (!v) return;
+    const larg = Math.min(160, v.larghezza * 0.35), alt = larg * firma.h / firma.w, [cx, cy] = v.punto, q = n => Math.round(n * 100) / 100;
+    const s = nuovoSegno({ tipo: 'immagine', pagina: v.p.i, dati: firma.img, rett: [q(cx - larg / 2), q(cy - alt / 2), q(cx + larg / 2), q(cy + alt / 2)] });
+    aggiungiSegni([s]); scegliStrumento('seleziona').then(() => EXTRA.seleziona.selezionaSegni([s])); avviso('Firma inserita: trascinala dove serve');
+    return;
+  }
   const xs = [], ys = []; for (const t of firma.tratti) for (let i = 0; i < t.p.length; i += 3) { xs.push(t.p[i]); ys.push(t.p[i + 1]); }
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), v = centroVisibile(); if (!v || x1 <= x0) return;
   const k = Math.min(160, v.larghezza * 0.35) / (x1 - x0), [cx, cy] = v.punto, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, gruppo = nuovoId(), q = n => Math.round(n * 100) / 100;
@@ -461,12 +469,44 @@ function inserisciFirma(firma) {
 // 2.5: più firme salvate (L.imp.firme). La firma unica delle versioni precedenti (L.imp.firma) diventa la prima.
 export const firmeSalvate = () => L.imp.firme || (L.imp.firma ? [{ id: 'firma', tratti: L.imp.firma.tratti }] : []);
 export async function salvaFirme(lista) { await impostaL('firme', lista); if (L.imp.firma) await impostaL('firma', null); }
-function esportaFirma(f, n) {
-  telaFirma(f, 4).toBlob(b => { if (b) { scarica(b, (INGLESE ? 'signature-' : 'firma-') + n + '.png'); avviso('Firma esportata in PNG'); } }, 'image/png');
+async function esportaFirma(f, n) {
+  let c = telaFirma(f, 4);
+  if (f.img) { const i = c; await i.decode(); c = el('canvas', { width: f.w, height: f.h }); c.getContext('2d').drawImage(i, 0, 0); }
+  c.toBlob(b => { if (b) { scarica(b, (INGLESE ? 'signature-' : 'firma-') + n + '.png'); avviso('Firma esportata in PNG'); } }, 'image/png');
+}
+// 2.6: firma da PNG. Se il fondo è pieno e chiaro (una scansione) diventa trasparente; i bordi vuoti si tolgono.
+async function leggiFirma(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const c = el('canvas', { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0, w, h); bmp.close?.();
+  const im = x.getImageData(0, 0, w, h), p = im.data, luce = i => 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+  let pieno = true; for (let i = 3; i < p.length; i += 4) if (p[i] < 250) { pieno = false; break; }
+  if (pieno) {
+    const fondo = Math.min(...[0, w - 1, (h - 1) * w, h * w - 1].map(i => luce(4 * i)));   // il più scuro dei quattro angoli
+    if (fondo > 150) for (let i = 0; i < p.length; i += 4) p[i + 3] = Math.round(255 * limita((fondo - 12 - luce(i)) / (fondo * 0.35), 0, 1));
+    x.putImageData(im, 0, 0);
+  }
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (p[4 * (j * w + i) + 3] > 16) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  if (x1 < x0) return null;
+  const o = el('canvas', { width: x1 - x0 + 1, height: y1 - y0 + 1 }); o.getContext('2d').drawImage(c, -x0, -y0);
+  return { id: nuovoId(), img: o.toDataURL('image/png'), w: o.width, h: o.height };
+}
+function importaFirme() {   // sceglie uno o più PNG e li mette fra le firme salvate, poi mostra l'elenco
+  const inp = el('input', { type: 'file', accept: 'image/png', multiple: true, style: { display: 'none' } });
+  inp.addEventListener('change', async () => {
+    const nuove = []; let no = 0;
+    for (const f of inp.files) try { const x = await leggiFirma(f); if (x) nuove.push(x); else no++; } catch (e) { console.warn(e); no++; }
+    inp.remove();
+    if (nuove.length) await salvaFirme([...firmeSalvate(), ...nuove]);
+    if (nuove.length) firma();
+    avviso(no ? 'In questo PNG non si trova una firma.' : nuove.length === 1 ? 'Firma aggiunta alle salvate' : nuove.length + ' firme aggiunte alle salvate');
+  });
+  document.body.append(inp); inp.click();
 }
 function nuovaFirma() {
   const b = blocco();
   foglio({ titolo: 'Disegna la firma', sotto: 'Con la penna o con il dito. Resta salvata su questo dispositivo, insieme alle altre.', contenuto: el('div.riquadro-firma', null, b.pad), azioni: [
+    { testo: 'Importa PNG', fai: c => { c(); importaFirme(); } },
     { testo: 'Cancella', fai: () => b.pulisci() },
     { testo: 'Inserisci', primario: true, fai: async c => {
       if (!b.tratti.length) { avviso('La firma è vuota.'); return; }
@@ -488,6 +528,6 @@ function firma() {
         if (firmeSalvate().length) disegna(); else chiudi();
       })))));
   disegna();
-  chiudi = foglio({ titolo: 'Firme', sotto: 'Tocca una firma per inserirla.', contenuto: griglia, azioni: [{ testo: 'Disegnane una nuova', primario: true, fai: c => { c(); setTimeout(nuovaFirma, 50); } }] }).chiudi;
+  chiudi = foglio({ titolo: 'Firme', sotto: 'Tocca una firma per inserirla.', contenuto: griglia, azioni: [{ testo: 'Importa PNG', fai: c => { c(); importaFirme(); } }, { testo: 'Disegnane una nuova', primario: true, fai: c => { c(); setTimeout(nuovaFirma, 50); } }] }).chiudi;
 }
 EXTRA.inserisci = { immagine: inserisciImmagine, firma };

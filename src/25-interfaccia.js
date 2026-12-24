@@ -14,8 +14,6 @@ const ICONE = {
   griglia: 'M4.5 4.5h6v6h-6z M13.5 4.5h6v6h-6z M4.5 13.5h6v6h-6z M13.5 13.5h6v6h-6z',
   libro: 'M12 6.5c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z M12 6.5v13',
   penna: 'M4.5 19.5l4-1 10.3-10.3a2.1 2.1 0 0 0-3-3L5.5 15.5z M14.3 6.7l3 3',
-  evidenziatore: 'M14.5 4.5l5 5-7.5 7.5-5-5z M7 12l-2.5 5.5L7 20l5-3 M15 20.5h5',
-  gomma: 'M8.5 19.5h11 M4.8 14.7l8.9-8.9a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8l-7.4 7.4a2.8 2.8 0 0 1-4 0l-3-3a.7.7 0 0 1 0-1z M9.5 10l5.5 5.5',
   dito: 'M9 11.5V5.8a1.5 1.5 0 0 1 3 0v5.2 M12 10.2a1.5 1.5 0 0 1 3 0v1.3 M15 11a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-.7a5.6 5.6 0 0 1-4.5-2.3L4.4 15a1.5 1.5 0 0 1 2.3-1.9L9 15.3',
   condividi: 'M15.7 5.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0 M3.7 12a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0 M15.7 18.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0 M8.1 10.9l7.8-4.3 M8.1 13.1l7.8 4.3',
   vai: 'M5 12h14 M13 6l6 6-6 6',
@@ -58,6 +56,8 @@ const ICONE = {
   'forma-freccia': 'M5 19L19 5 M11 5h8v8',
   'forma-rettangolo': 'M4.5 6.5h15v11h-15z',
   'forma-ellisse': 'M3.5 12a8.5 6 0 1 0 17 0a8.5 6 0 1 0 -17 0',
+  'linea-o': 'M3.5 12h17 M12 5v3 M12 16v3',
+  'linea-v': 'M12 3.5v17 M5 12h3 M16 12h3',
   sposta: 'M12 3v18 M3 12h18 M9 6l3-3 3 3 M9 18l3 3 3-3 M6 9l-3 3 3 3 M18 9l3 3-3 3',
   colore: 'M12 3.5c3 4 6 7 6 10.5a6 6 0 1 1-12 0c0-3.5 3-6.5 6-10.5z',
   pagine: 'M7.5 3.5h9v14h-9z M5 6.5v14h9',
@@ -87,6 +87,26 @@ const ICONE = {
   'c-persone': 'M9 11a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M3.5 19.5c.5-3 2.7-5 5.5-5s5 2 5.5 5 M16 11a2.5 2.5 0 1 0 0-5 M17 14.5c2 .4 3.3 2.2 3.5 5'
 };
 export const ICONE_CARTELLA = ['cartella', 'c-libro', 'c-lavoro', 'c-casa', 'c-scuola', 'c-soldi', 'c-contratto', 'c-persone', 'c-cuore', 'c-salute', 'c-viaggio', 'c-auto', 'c-musica', 'c-foto', 'c-idea', 'stella'];
+// 2.6: icone a colori della barra di scrittura. Ferme; dopo la scelta si muovono una volta (classe "anima", in 10-stile.css).
+// var(--tinta) è il colore scelto per quello strumento.
+const COLORATE = {
+  penna: '<path class="i-segno" d="M9.5 21c2.4-2.6 3.6-2.6 4.4-1.3s2 1.3 6.6-.9" stroke="var(--tinta)" stroke-width="1.9"/><g class="i-corpo"><g transform="rotate(42 12 10)"><path d="M9.3 15.5L12 21.5l2.7-6z" fill="var(--tinta)"/><path d="M9.3 1.5a1.2 1.2 0 0 1 1.2-1.2h3a1.2 1.2 0 0 1 1.2 1.2v14H9.3z" fill="#5B93D3"/><path d="M9.3 4.5h5.4M9.3 12.8h5.4"/></g></g>',
+  evidenziatore: '<path class="i-segno" d="M3 20.8h18" stroke="var(--tinta)" stroke-width="4" stroke-linecap="butt"/><g class="i-corpo"><path d="M9.7 13.5h4.6v2.2l-4.6 2.4z" fill="var(--tinta)"/><path d="M7.3 9.5h9.4l-1.6 4H8.9z" fill="#E9EDEC"/><path d="M7.3 2.7a1.2 1.2 0 0 1 1.2-1.2h7a1.2 1.2 0 0 1 1.2 1.2v6.8H7.3z" fill="#3FA294"/></g>',
+  gomma: '<path d="M3 21h18" stroke="#93A1AB"/><g class="i-corpo"><g transform="rotate(-38 12 12)"><path d="M3.5 8.7a1.7 1.7 0 0 1 1.7-1.7H10v9.5H5.2a1.7 1.7 0 0 1-1.7-1.7z" fill="#F29A9A"/><path d="M10 7h8.8a1.7 1.7 0 0 1 1.7 1.7v6.1a1.7 1.7 0 0 1-1.7 1.7H10z" fill="#5B93D3"/><path d="M13.3 7v9.5" stroke="#FFFFFF" stroke-width="1.6"/></g></g><path class="i-briciole" d="M13.5 18.6h.01M16.5 17.6h.01M18.5 19.2h.01" stroke="#E07C7C" stroke-width="2"/>',
+  forme: '<path class="i-uno" d="M3.5 10h10.5v10.5H3.5z" fill="#5B93D3"/><circle class="i-due" cx="15.5" cy="8.5" r="5.5" fill="#E2B466"/>',
+  testo: '<path class="i-corpo" d="M3.5 4.5h12.5v4h-1.9l-.5-1.5h-2.3v11l1.9.6v1.9H6.3v-1.9l1.9-.6V7H5.9l-.5 1.5H3.5z" fill="#8E7CC3"/><path class="i-segno" d="M20 5v15M18.3 4.2L20 5l1.7-.8M18.3 20.8L20 20l1.7.8" stroke="#D08A2E" stroke-width="1.7"/>',
+  seleziona: '<path class="i-segno" d="M3.5 3.5h14v13h-14z" stroke="#3FA294" stroke-width="1.8" stroke-dasharray="3 2.6"/><path class="i-corpo" d="M10.5 9.5l11 4.4-4.7 1.9-1.9 4.7z" fill="#E2B466"/>',
+  immagine: '<path d="M3 4.5h18v15H3z" fill="#CFE4F5"/><circle class="i-corpo" cx="8" cy="9" r="2" fill="#F2C14E" stroke-width="1.1"/><path d="M3 17l5-4.5 3.5 2.7 4.5-4.7 5 4.7v4.3H3z" fill="#3FA294"/>',
+  altri: '<path class="i-uno" d="M4 4h6.5v6.5H4z" fill="#5B93D3"/><path d="M13.5 4H20v6.5h-6.5z" fill="#E2B466"/><path d="M4 13.5h6.5V20H4z" fill="#3FA294"/><path class="i-due" d="M16.7 13.5V20M13.5 16.7H20" stroke="#D0665B" stroke-width="2"/>',
+  dito: '<path class="i-corpo" d="M9 15.3V5.3a1.5 1.5 0 0 1 3 0v5a1.5 1.5 0 0 1 3 .3 1.5 1.5 0 0 1 3 .6v3.3a6 6 0 0 1-6 6h-.7a5.6 5.6 0 0 1-4.5-2.3L4.4 15a1.5 1.5 0 0 1 2.3-1.9z" fill="#F3C9A5"/>',
+  libro: '<g class="i-corpo"><path d="M12 6.5c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5z" fill="#F4EBD6"/><path d="M12 6.5c2-1.5 5-2 8-1.5v13c-3-.5-6 0-8 1.5z" fill="#D0665B"/></g>'
+};
+export function iconaColore(nome, tinta) {
+  const t = document.createElement('template');
+  t.innerHTML = `<svg viewBox="0 0 24 24" class="ic ic-colore i-${nome}" aria-hidden="true">${COLORATE[nome]}</svg>`;
+  if (tinta) t.content.firstChild.style.setProperty('--tinta', tinta);
+  return t.content.firstChild;
+}
 export function icona(nome, classe = 'ic') {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
@@ -202,7 +222,7 @@ export function menu(ancora, voci, { titolo } = {}) {
     lista.append(el('button.menu-voce' + (v.pericolo ? '.pericolo' : ''), {
       type: 'button', role: 'menuitem',
       onclick: () => { chiudi(); setTimeout(() => v.fai(), 0); }
-    }, v.icona ? icona(v.icona) : null, el('span.menu-testo', { testo: v.testo }), v.valore ? el('span.menu-valore', { testo: v.valore }) : null));
+    }, v.icona ? (v.icona instanceof Node ? v.icona : icona(v.icona)) : null, el('span.menu-testo', { testo: v.testo }), v.valore ? el('span.menu-valore', { testo: v.valore }) : null));
   }
   if (stretta() || !ancora) {
     const f = foglio({ titolo, contenuto: lista, classe: 'foglio-menu' });

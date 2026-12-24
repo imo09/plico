@@ -6,7 +6,7 @@ import { carica, apriDocumento, miniatura } from './40-pdf.js';
 import { L, salvaScheda, impostaL, rinomina, sposta, preferito, condividi, salvaCopia, dettagli, spostaNelCestino, dimenticaMiniatura } from './50-libreria.js';
 
 // stato del documento aperto. "strumenti" lo registra 65-scrittura.js
-export const D = { aperto: false, scheda: null, segni: [], compito: null, doc: null, v: null, bus: null, contenitore: null, stato: 'lettura', password: null, strumenti: null, miniDaRifare: false, radice: null, ultimaPenna: -1e9, intero: false };
+export const D = { aperto: false, scheda: null, segni: [], compito: null, doc: null, v: null, bus: null, contenitore: null, stato: 'lettura', password: null, strumenti: null, miniDaRifare: false, radice: null, fondo: null, ultimaPenna: -1e9, intero: false };
 
 // ---------- 2.3: la penna e il tasto Indietro ----------
 // Su alcuni tablet Samsung il tasto della S Pen arriva al browser anche come "Indietro": prima chiudeva il documento.
@@ -314,13 +314,16 @@ function menuAperto(ancora) {
 async function condividiAperto() { await D.strumenti?.salvaOra(); condividi(D.scheda, D.password); }
 async function rinominaAperto() { if (await rinomina(D.scheda)) { D.radice.querySelector('.titolo').textContent = D.scheda.nome; document.title = D.scheda.nome + ' - plico'; } }
 // ---------- apertura e chiusura ----------
-export async function apri(idd, { ricarica = false } = {}) {
+// ricarica: lo stesso documento con le pagine cambiate; restano (2.6) lettura o scrittura e l'ingrandimento. pagina: dove andare
+export async function apri(idd, { ricarica = false, pagina } = {}) {
   if (D.aperto && D.scheda?.id === idd && !ricarica) return;
+  const prima = ricarica && D.v ? { stato: D.stato, scala: D.v.currentScaleValue } : null;
   await chiudi({ silenzioso: ricarica });
   const s = L.docs.get(idd) || await leggi('documenti', idd);
   if (!s || s.rimosso) { avviso('Questo documento non c\'è più.'); vai('#libreria', { sostituisci: true }); return; }
   const base = await leggi('basi', idd);
   if (!base) { avviso('Il PDF di questo documento non è ancora su questo dispositivo. Arriverà con la sincronizzazione.', { durata: 6000 }); vai('#libreria', { sostituisci: true }); return; }
+  if (pagina) s.pagina = pagina;
   D.scheda = s; D.segni = await segniDi(idd); D.aperto = true; D.miniDaRifare = false; D.password = null;
   const stretto = stretta();
 
@@ -367,6 +370,7 @@ export async function apri(idd, { ricarica = false } = {}) {
   D.bus.on('pagesinit', () => {
     D.v.currentScaleValue = stretto ? 'page-width' : 'auto';
     D.scalaBase = D.v.currentScale;
+    if (prima && +prima.scala > 0) D.v.currentScaleValue = prima.scala;
     const p = limita(s.pagina || 1, 1, D.doc.numPages);
     if (p > 1) D.v.currentPageNumber = p; else contenitore.scrollTop = 0;   // la prima pagina col suo margine in alto
     aggiornaIndicatore();
@@ -406,7 +410,7 @@ export async function apri(idd, { ricarica = false } = {}) {
 
   const inScrittura = L.apriInScrittura === s.id || (L.imp.haPenna && !L.imp.letturaScelta);
   L.apriInScrittura = null;
-  await impostaStato(inScrittura ? 'scrittura' : 'lettura');
+  await impostaStato(prima ? prima.stato : inScrittura ? 'scrittura' : 'lettura');
   armaGuardiaDoc();
   emetti('documento:aperto', { id: s.id });
 }

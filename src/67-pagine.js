@@ -1,14 +1,15 @@
 // Pannello Pagine (2.2, 2.3): miniature delle pagine; per ogni PDF aggiungi pagine vuote, documenti della libreria o file
 // del dispositivo nel punto voluto, sposta, elimina, cambia lo sfondo dei fogli di plico.
 // Le pagine si cambiano con doc.extractPages di pdf.js; i segni e gli sfondi seguono le loro pagine. Annulla rimette tutto com'era.
-import { el, sha16, ascolta, id as nuovoIdSegno } from './20-base.js';
+import { el, sha16, ascolta, limita, id as nuovoIdSegno } from './20-base.js';
 import { icona, bottoneIcona, foglio, menu, avviso, conferma, segmenti } from './25-interfaccia.js';
 import { leggi, insieme, togliSegniDi, segniDi } from './30-archivio.js';
 import { pulito } from './36-segni.js';
 import { disegnaSegni, precaricaImmagini, apriDocumento, scomponiBlob } from './40-pdf.js';
 import { pdfVuoto } from './41-vuoto.js';
 import { L, salvaScheda, sfondiDi, comePdf, leggiIntervallo, ordinaElementi, scegliFile } from './50-libreria.js';
-import { scegliSfondo, nomeDi } from './55-fogli.js';
+import { formatoPersonale, MM } from './38-sfondi.js';
+import { scegliSfondo, nomeDi, anteprima } from './55-fogli.js';
 import { D, apri } from './60-documento.js';
 
 // sfondi della scheda dopo un cambio: mappa porta l'indice vecchio nel nuovo (-1 = tolta); aggiunte: [[indice nuovo, spec]]
@@ -20,7 +21,7 @@ function rimappa(vecchi, mappa, totale, aggiunte = []) {
 }
 
 // infos: per doc.extractPages. segniNuovi: segni da aggiungere (già con id e pagina nuova). sfondi: array lungo totale
-async function cambiaPagine(descrizione, infos, mappa, totale, { sfondi, segniNuovi = [] } = {}) {
+async function cambiaPagine(descrizione, infos, mappa, totale, { sfondi, segniNuovi = [], vaiA } = {}) {
   const s = D.scheda; if (!s || !D.doc) return false;
   await D.strumenti?.salvaOra();
   const prima = { base: await leggi('basi', s.id), segni: D.segni.map(pulito), pagine: s.pagine, peso: s.peso, impronta: s.impronta, sfondi: s.sfondi, stile: s.stile };
@@ -40,9 +41,7 @@ async function cambiaPagine(descrizione, infos, mappa, totale, { sfondi, segniNu
   s.pagine = totale; s.peso = base.size; s.impronta = await sha16(bytes);
   await insieme([{ archivio: 'basi', valore: base, chiave: s.id }, ...cambiati.map(v => ({ archivio: 'segni', valore: v }))]);
   await salvaScheda(s);
-  const pagina = D.v?.currentPageNumber || 1;
-  s.pagina = Math.min(pagina, totale);
-  await apri(s.id, { ricarica: true });
+  await apri(s.id, { ricarica: true, pagina: vaiA });
   D.miniDaRifare = true;
   avviso(descrizione, { azione: { testo: 'Annulla', fai: async () => {
     s.pagine = prima.pagine; s.peso = prima.peso; s.impronta = prima.impronta; s.sfondi = prima.sfondi; s.stile = prima.stile;
@@ -69,19 +68,61 @@ async function misuraDi(k) {
   const pg = await D.doc.getPage(Math.max(1, Math.min(D.doc.numPages, k + 1))), [x0, y0, x1, y1] = pg.view;
   return pg.rotate % 180 !== 0 ? [y1 - y0, x1 - x0] : [x1 - x0, y1 - y0];
 }
+const formatoDi = async k => { const [w, h] = await misuraDi(k); return formatoPersonale(w / MM, h / MM); };
 // sfondo proposto per una pagina nuova: quello della pagina vicina se è un foglio di plico, altrimenti il predefinito delle impostazioni
 export function sfondoProposto(k) {
   const v = D.scheda ? sfondiDi(D.scheda)[Math.max(0, k)] : null;
   return v || L.imp.sfondoPagina || 'bianco';
 }
 // aggiunge "quante" pagine vuote dopo l'indice k (-1 = in testa)
-export async function aggiungiDopo(k, spec = sfondoProposto(k), quante = 1) {
+export async function aggiungiDopo(k, spec = sfondoProposto(k), quante = 1, vaiA) {
   const n = D.doc.numPages, misura = await misuraDi(Math.max(0, k));
   const bianca = pdfVuoto(quante, spec, misura);
   const aggiunte = Array.from({ length: quante }, (_, j) => [k + 1 + j, spec]);
   return cambiaPagine(quante === 1 ? 'Pagina aggiunta' : quante + ' pagine aggiunte', [{ document: null }, { document: bianca, insertAfter: k }],
-    i => (i <= k ? i : i + quante), n + quante, { sfondi: rimappa(sfondiDi(D.scheda), i => (i <= k ? i : i + quante), n + quante, aggiunte) });
+    i => (i <= k ? i : i + quante), n + quante, { sfondi: rimappa(sfondiDi(D.scheda), i => (i <= k ? i : i + quante), n + quante, aggiunte), vaiA });
 }
+// ---------- 2.6: in fondo al documento, continuando a trascinare, si aggiungono fogli uguali all'ultimo ----------
+// In Scrittura sempre (il trascinamento lo misura 65-scrittura.js); in Lettura solo se l'ultima pagina è un foglio di plico,
+// così chi arriva in fondo a un PDF da leggere non aggiunge pagine per sbaglio. Oltre la soglia ogni tratto in più è un foglio in più.
+const SOGLIA = 110, PASSO = 80, MASSIMO = 5;
+let tiro = 0, nodoTiro = null, occupato = false;
+const fogliTirati = () => (tiro < SOGLIA ? 0 : Math.min(MASSIMO, 1 + Math.floor((tiro - SOGLIA) / PASSO)));
+function togliTiro() { tiro = 0; nodoTiro?.remove(); nodoTiro = null; }
+function mostraTiro() {
+  if (!nodoTiro?.isConnected) {
+    const k = D.doc.numPages - 1, foglio_ = el('div.tira-foglio');
+    nodoTiro = el('div.tira-fogli', { role: 'status' }, foglio_, el('span.tira-testo'));
+    D.radice.querySelector('.zona').append(nodoTiro);
+    misuraDi(k).then(([w, h]) => foglio_.replaceChildren(anteprima(sfondoProposto(k), 64, formatoPersonale(w / MM, h / MM)))).catch(() => {});
+  }
+  const n = fogliTirati(), testo = !n ? 'Continua a trascinare per aggiungere un foglio' : n === 1 ? 'Rilascia per aggiungere un foglio' : 'Rilascia per aggiungere ' + n + ' fogli';
+  if (nodoTiro._n !== n) { if (n) navigator.vibrate?.(8); nodoTiro._n = n; nodoTiro.lastChild.textContent = testo; }
+  nodoTiro.classList.toggle('pronto', n > 0);
+  nodoTiro.style.setProperty('--tiro', limita(tiro / SOGLIA, 0, 1));
+}
+D.fondo = {
+  tira(dy) {   // true se il movimento va al foglio nuovo e non allo scorrimento
+    const c = D.contenitore; if (!c || !D.doc || occupato || !dy) return tiro > 0;
+    if (!tiro && (dy < 0 || c.scrollTop + c.clientHeight < c.scrollHeight - 2)) return false;
+    tiro = Math.max(0, tiro + dy);
+    if (tiro) mostraTiro(); else togliTiro();
+    return true;
+  },
+  lascia(annulla = false) {   // true se c'era un trascinamento oltre il fondo
+    if (!tiro) return false;
+    const n = annulla ? 0 : fogliTirati(), breve = tiro < 12; togliTiro();
+    if (n && D.doc) { const k = D.doc.numPages - 1; occupato = true; aggiungiDopo(k, sfondoProposto(k), n, k + 2).catch(e => console.error(e)).finally(() => { occupato = false; }); }
+    return !breve;
+  }
+};
+ascolta('documento:aperto', () => {
+  const c = D.contenitore; let y = null; togliTiro();
+  c.addEventListener('touchstart', e => { if (D.stato !== 'lettura') return; if (e.touches.length > 1) D.fondo.lascia(true); y = e.touches.length === 1 && sfondiDi(D.scheda).at(-1) ? e.touches[0].clientY : null; }, { passive: true });
+  c.addEventListener('touchmove', e => { if (y === null || D.stato !== 'lettura') return; const q = e.touches[0].clientY; D.fondo.tira(y - q); y = q; }, { passive: true });
+  c.addEventListener('touchend', () => { if (D.stato === 'lettura' && y !== null) { y = null; D.fondo.lascia(); } });
+  c.addEventListener('touchcancel', () => { if (y !== null) { y = null; D.fondo.lascia(true); } });
+});
 // inserisce dopo l'indice k dei documenti: parti = [{ nome, base (Blob), segni, sfondi, tenute (indici o null) }]
 export async function inserisciDocumenti(k, parti) {
   const n = D.doc.numPages, infos = [{ document: null }], aggiunte = [], segniNuovi = [];
@@ -128,7 +169,7 @@ export async function sceltaSfondo(k = (D.v?.currentPageNumber || 1) - 1) {
     if (await conferma('Questa pagina viene dal PDF: il suo sfondo non si cambia. Aggiungere dopo una pagina vuota con lo sfondo che scegli?', { ok: 'Aggiungi una pagina' })) inserisci({ dopo: k, scelta: 'vuota' });
     return;
   }
-  const r = await scegliSfondo({ titolo: 'Sfondo del foglio', sotto: attuale ? 'Pagina ' + (k + 1) + ': ' + nomeDi(attuale) : 'La pagina ' + (k + 1) + ' viene dal PDF: puoi cambiare gli altri fogli di plico.', attuale: attuale || sfondi.find(Boolean), conAmbito: true });
+  const r = await scegliSfondo({ titolo: 'Sfondo del foglio', sotto: attuale ? 'Pagina ' + (k + 1) + ': ' + nomeDi(attuale) : 'La pagina ' + (k + 1) + ' viene dal PDF: puoi cambiare gli altri fogli di plico.', attuale: attuale || sfondi.find(Boolean), formato: await formatoDi(k), conAmbito: true });
   if (!r) return;
   if (r.ambito === 'pagina' && !attuale) { avviso('La pagina ' + (k + 1) + ' viene dal PDF: scegli "Tutto il documento" per cambiare i fogli di plico.', { durata: 6000 }); return; }
   await cambiaSfondo(k, r.spec, r.ambito === 'tutto');
@@ -143,7 +184,7 @@ export function inserisci({ dopo = (D.v?.currentPageNumber || 1) - 1, scelta } =
   const voce = (ic, titolo, sotto, fai) => el('button.voce-inserisci', { type: 'button', onclick: fai }, icona(ic), el('span', null, el('b', { testo: titolo }), el('small', { testo: sotto })));
   const vuota = async () => {
     f.chiudi();
-    const k = indice(), r = await scegliSfondo({ titolo: 'Pagine vuote', sotto: k < 0 ? 'In testa al documento' : 'Dopo la pagina ' + (k + 1), attuale: sfondoProposto(Math.max(0, k)), ok: 'Aggiungi', conQuante: true });
+    const k = indice(), r = await scegliSfondo({ titolo: 'Pagine vuote', sotto: k < 0 ? 'In testa al documento' : 'Dopo la pagina ' + (k + 1), attuale: sfondoProposto(Math.max(0, k)), formato: await formatoDi(k), ok: 'Aggiungi', conQuante: true });
     if (r) await aggiungiDopo(k, r.spec, r.quante || 1);
   };
   const dallaLibreria = () => { f.chiudi(); sceltaLibreria(indice()); };

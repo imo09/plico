@@ -185,3 +185,47 @@ test('modelli dei fogli: scritte stampate in inglese', () => {
   assert.ok(testi('riunione').includes('Meeting') && testi('riunione').includes('Participants'));
   assert.ok(forme({ testata: 20, titolo: 'Argomento' }, 595, 842).testi.some(t => t[3] === 'Topic'));
 });
+
+// ---- 2.6 ----
+import { ritaglia } from '../src/36-segni.js';
+import { elementiDi, spostaElemento, allungaElemento, cambiaElemento, aggiungiElemento, eliminaElemento, misuraFormato, MM } from '../src/38-sfondi.js';
+test('gomma puntuale: divide il tratto al bordo della gomma, anche con punti lontani', () => {
+  const s = segno('g1', 1, { spessore: 2, gruppo: 'q', punti: new Float32Array([0, 0, 0.5, 100, 0, 0.5]) });
+  const r = ritaglia(s, 50, 0, 50, 0, 9);
+  assert.equal(r.length, 2);
+  assert.ok(Math.abs(r[0].punti[3] - 40) < 0.1 && Math.abs(r[1].punti[0] - 60) < 0.1, JSON.stringify(r.map(x => Array.from(x.punti))));
+  assert.equal(r[0].gruppo, 'q'); assert.equal('id' in r[0], false);
+  assert.equal(ritaglia(s, 50, 40, 60, 40, 9), null);
+  assert.equal(ritaglia(s, 0, 0, 100, 0, 9).length, 0);
+  assert.equal(ritaglia(s, 0, 0, 0, 0, 9).length, 1);
+  assert.equal(ritaglia({ tipo: 'testo', rett: [0, 0, 10, 10] }, 5, 5, 5, 5, 9), null);
+});
+test('gomma puntuale: evidenziazione del testo divisa in orizzontale', () => {
+  const r = ritaglia({ tipo: 'evidenzia', riquadri: [[0, 0, 100, 10], [0, 20, 100, 30]] }, 50, 5, 50, 5, 4);
+  assert.deepEqual(r[0].riquadri, [[0, 0, 46, 10], [54, 0, 100, 10], [0, 20, 100, 30]]);
+});
+test('editor del foglio: separatori spostati, tolti e cambiati; le righe li seguono', () => {
+  const [L, A] = misuraFormato('A4'), righe = s => forme(s, L, A).linee.filter(l => l[1] === l[3] && l[5] === '#C9D1D3');
+  let s = spostaElemento('cornell', 'cornellX', L / 2, 0, L, A);
+  assert.ok(Math.abs(righe(s)[1][0] - (L / 2 + 6)) < 0.1);
+  s = spostaElemento(s, 'testata', 0, 50 * MM, L, A); assert.equal(s.testata, 50);
+  s = eliminaElemento(s, 'cornellY', L, A); assert.ok(!elementiDi(s, L, A).some(e => e.id === 'cornellY'));
+  s = eliminaElemento(s, 'cornellX', L, A); assert.equal(s.cornell, false);
+  let c = { motivo: 'righe', colonne: 3 };
+  c = spostaElemento(c, 'colonna0', 9999, 0, L, A);   // si ferma prima del separatore vicino
+  const [a, b] = elementiDi(c, L, A); assert.ok(a.x0 < b.x0 - 19);
+  c = cambiaElemento(c, 'colonna1', { colore: '#B4544A', tratto: 'tratteggio' });
+  c = eliminaElemento(c, 'colonna0', L, A);
+  assert.equal(c.colonne, 2); assert.equal(elementiDi(c, L, A)[0].colore, '#B4544A');
+  assert.match(flusso(c, L, A).flusso, /\] 0 d/);
+});
+test('editor del foglio: linee, riquadri e scritte aggiunti', () => {
+  const [L, A] = misuraFormato('A5');
+  let [s, id] = aggiungiElemento('puntini', { t: 'o', p: 0.5, a: 0.1, b: 0.9 }), id2;
+  s = allungaElemento(spostaElemento(s, id, 0, A / 4, L, A), id, 'b', L / 2, 0, L, A);
+  const e = elementiDi(s, L, A).find(x => x.id === id);
+  assert.ok(Math.abs(e.y0 - A / 4) < 0.1 && Math.abs(e.x1 - L / 2) < 0.1);
+  [s, id2] = aggiungiElemento(s, { t: 'testo', x: 0.1, y: 0.2, corpo: 12, testo: 'Perché (sì)' }); assert.notEqual(id, id2);
+  assert.match(flusso(s, L, A).flusso, /Perch\\351 \\\(s\\354\\\)/);
+  assert.equal(eliminaElemento(s, id, L, A).liberi.length, 1);
+});

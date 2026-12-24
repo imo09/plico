@@ -1,10 +1,10 @@
 // Scrittura: tele sopra le pagine, ingressi (penna, dito, mouse), strumenti, annulla, salvataggio dei segni.
 // Testo, Seleziona, evidenziatore agganciato al testo, firma e immagini stanno in 66-strumenti.js e si registrano in EXTRA.
 import { el, limita, stretta, rimanda, id as nuovoId, scarica, nomePulito, ascolta, numero } from './20-base.js';
-import { icona, bottoneIcona, avviso, striscia, interruttore, livelliAperti, menu } from './25-interfaccia.js';
+import { icona, iconaColore, bottoneIcona, avviso, striscia, interruttore, segmenti, livelliAperti, menu } from './25-interfaccia.js';
 import { insieme } from './30-archivio.js';
 import { getStroke } from './35-freehand.js';
-import { poligonoDi, toccaTratto, linea, arrotonda, pulito, forma, riconosci } from './36-segni.js';
+import { poligonoDi, toccaTratto, linea, arrotonda, pulito, forma, riconosci, ritaglia } from './36-segni.js';
 import { disegnaSegni, fileDi } from './40-pdf.js';
 import { L, salvaScheda, impostaL } from './50-libreria.js';
 import { D, impostaStato, mostraSalvataggio, vistaPagina, toccoDoppio } from './60-documento.js';
@@ -20,11 +20,15 @@ const ICONE = { penna: 'penna', evidenziatore: 'evidenziatore', gomma: 'gomma', 
 const SPIEGA = {
   penna: 'Il tratto segue la pressione della penna. Chiudi un cerchio o un rettangolo e tieni premuto: diventa regolare.',
   evidenziatore: 'Il colore resta sotto il testo. Se parti da una parola, segue il testo. Cerchi e rettangoli tenuti premuti diventano regolari.',
-  gomma: 'Cancella il segno intero che tocca. Con la S Pen basta tenere premuto il tasto laterale.',
+  gomma: 'Cancella ciò che tocca.',
   forma: 'Trascina per tracciare la forma.',
   testo: 'Tocca la pagina e scrivi su una riga, oppure trascina un riquadro: il testo va a capo dentro i suoi lati. Tocca un testo per correggerlo; trascina la maniglia per spostarlo.',
   seleziona: 'Tocca un segno o trascina un riquadro intorno ai segni. Poi spostali, ridimensionali dagli angoli, ruotali dalla maniglia in alto o con due dita, cambia colore, copiali o eliminali.'
 };
+// 2.6: la gomma toglie il segno intero (predefinito) oppure solo la parte su cui passa; raggio in pixel dello schermo
+export const MISURE_GOMMA = [6, 12, 22];
+const gommaPuntuale = () => L.imp.gomma === 'punto';
+const raggioGomma = () => (MISURE_GOMMA.includes(L.imp.gommaMisura) ? L.imp.gommaMisura : 12);
 export const nomeColore = h => [...COLORI_PENNA, ...COLORI_EVID].find(c => c[0] === h)?.[1] || h;
 export const EXTRA = {};   // strumenti registrati da 66-strumenti.js: testo, seleziona, evidenziaTesto, inserisci
 
@@ -40,6 +44,7 @@ export const spessori = () => ({ penna: 1.8, evidenziatore: 14, ...(L.imp.spesso
 export const corpo = () => L.imp.corpo || 12;
 export async function scegliStrumento(n) {
   if (strumento() !== n) EXTRA[strumento()]?.lascia?.();
+  S.anima = { nome: ICONE[n], da: performance.now() };
   await impostaL('strumento', n); disegnaBarra(); if (S.opzioni) chiudiOpzioni();
 }
 export async function scegliColore(hex) {
@@ -144,11 +149,19 @@ function disegnaViva() {
   if (rafViva) return;
   rafViva = requestAnimationFrame(() => {
     rafViva = 0; pulisciViva();
-    const t = S.tratto; if (!t || t.gomma || t.punti.length < 3) return;
+    const t = S.tratto; if (!t) return;
+    if (t.gomma) { if (t.qui) disegnaGomma(t.qui); return; }
+    if (t.punti.length < 3) return;
     const c = contestoViva(t.wrap, t.vp);
     riempiViva(c, { strumento: t.strumento, spessore: t.spessore, scala: t.scala, colore: t.colore, punti: new Float32Array(t.punti) }, t.strumento === 'evidenziatore' ? 0.6 : 1);
     c.restore();
   });
+}
+
+function disegnaGomma([x, y]) {   // 2.6: il cerchio mostra quanto cancella la gomma
+  const c = S.cv, d = S.dViva || 1, z = S.zona.getBoundingClientRect();
+  c.setTransform(d, 0, 0, d, 0, 0); c.beginPath(); c.arc(x - z.left, y - z.top, raggioGomma(), 0, Math.PI * 2);
+  c.fillStyle = 'rgba(255,255,255,.45)'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#5F7280'; c.stroke();
 }
 
 // ---------- ingressi (punti 61-66, 140-142) ----------
@@ -212,11 +225,11 @@ function iniziaTratto(e) {
   if (st === 'evidenziatore' && L.imp.agganciaTesto !== false && EXTRA.evidenziaTesto?.prova(e, p)) { S.tratto = { id: e.pointerId, esterno: EXTRA.evidenziaTesto }; catturaPuntatore(e); return; }
   const k = st === 'evidenziatore' ? 'evidenziatore' : 'penna';
   const t = { id: e.pointerId, tipo: e.pointerType, pagina: p.i, wrap: p.wrap, vp: p.vp, scala: p.vp.scale, gomma: st === 'gomma', strumento: st,
-    colore: colori()[k], spessore: spessori()[k], punti: [], ultimo: null, tolti: [], fermo: null, timer: 0, dritto: false };
+    colore: colori()[k], spessore: spessori()[k], punti: [], ultimo: null, tolti: [], nati: new Set(), fermo: null, timer: 0, dritto: false };
   if (st === 'forma') { t.forma = L.imp.forma || 'rettangolo'; t.inizio = inPdf(t, e.clientX, e.clientY); }
   S.tratto = t;
   catturaPuntatore(e);
-  if (t.gomma) cancellaVerso(t, e.clientX, e.clientY);
+  if (t.gomma) { cancellaVerso(t, e.clientX, e.clientY); disegnaViva(); }
   else if (st === 'forma') aggiornaForma(t, e);
   else aggiungiPunto(t, e, true);
 }
@@ -261,14 +274,30 @@ function raddrizza(t) {
   t.dritto = true; disegnaViva();
 }
 function cancellaVerso(t, x, y) {
-  const [px, py] = inPdf(t, x, y), da = t.ultimoPdf || [px, py];
-  const raggio = 12 / pxPerPunto(t);
+  const [px, py] = inPdf(t, x, y), da = t.ultimoPdf || [px, py], raggio = raggioGomma() / pxPerPunto(t), punto = gommaPuntuale(), nuovi = [];
+  t.ultimoPdf = [px, py]; t.qui = [x, y];
   let cambiato = false;
-  for (const s of D.segni) if (s.pagina === t.pagina && !s.eliminato && toccaTratto(s, da[0], da[1], px, py, raggio)) {
-    s.eliminato = true; s.modificato = Date.now(); t.tolti.push(s); cambiato = true;
+  for (const s of D.segni) {
+    if (s.pagina !== t.pagina || s.eliminato) continue;
+    if (punto) { const resti = ritaglia(s, da[0], da[1], px, py, raggio); if (!resti) continue; nuovi.push(...resti); }
+    else if (!toccaTratto(s, da[0], da[1], px, py, raggio)) continue;
+    s.eliminato = true; s.modificato = Date.now(); cambiato = true;
+    if (!t.nati.delete(s)) t.tolti.push(s);   // un pezzo nato in questo stesso gesto sparisce senza lasciare traccia
   }
-  t.ultimoPdf = [px, py];
-  if (cambiato) { ridisegnaPagina(t.pagina); if (t.pagina === 0) D.miniDaRifare = true; }
+  if (!cambiato) return;
+  if (punto) {
+    const pezzi = nuovi.map(nuovoSegno);
+    D.segni = D.segni.filter(s => !s.eliminato || !s._pezzo);
+    for (const s of pezzi) { s._pezzo = true; t.nati.add(s); D.segni.push(s); }
+  }
+  if (t.pagina === 0) D.miniDaRifare = true;
+  if (!t.raf) t.raf = requestAnimationFrame(() => { t.raf = 0; ridisegnaPagina(t.pagina); });
+}
+function chiudiGomma(t, annullato) {   // con due dita sullo schermo il gesto non era una cancellatura: torna tutto com'era
+  const nati = [...t.nati];
+  if (annullato) { for (const s of t.tolti) { s.eliminato = false; s.modificato = Date.now(); } D.segni = D.segni.filter(s => !t.nati.has(s)); ridisegnaPagina(t.pagina); return; }
+  for (const s of nati) delete s._pezzo;
+  if (t.tolti.length) { registra({ aggiunti: nati, tolti: t.tolti }); daSalvare([...t.tolti, ...nati]); }
 }
 // nuovo segno del documento aperto, con id, chiave e data
 export function nuovoSegno(campi) {
@@ -291,7 +320,7 @@ function chiudiTratto(annullato = false) {
   S.tratto = null; clearTimeout(t.timer);
   if (t.esterno) { t.esterno.su(annullato); return; }
   pulisciViva();
-  if (t.gomma) { if (t.tolti.length) { registra({ aggiunti: [], tolti: t.tolti }); daSalvare(t.tolti); } return; }
+  if (t.gomma) { chiudiGomma(t, annullato); return; }
   if (annullato || !t.punti.length) return;
   let punti = t.punti;
   if (t.strumento === 'forma') {
@@ -318,13 +347,14 @@ function giu(e) {
     if (pennaVicina()) { e.preventDefault(); return; }                         // palmo (punto 64)
     S.puntatori.set(e.pointerId, { x: e.clientX, y: e.clientY });
     fermaInerzia();
-    if (S.puntatori.size >= 2) {                                               // due dita: ingrandiscono e spostano
+    if (S.puntatori.size >= 2) {   // due dita scorrono (e ingrandiscono, se il dito non scrive); tre dita ingrandiscono sempre (2.6)
       if (S.tratto && S.tratto.tipo === 'touch') chiudiTratto(true);
       if (S.tratto?.esterno) chiudiTratto(true);
       EXTRA[strumento()]?.annullaGesto?.();
       S.mano = null;
       const [a, b] = [...S.puntatori.values()];
-      if (EXTRA[strumento()]?.dueDita?.(a, b)) { S.gesto = { sel: EXTRA[strumento()] }; return; }   // 2.5: due dita sulla selezione la ruotano e la ridimensionano
+      if (S.gesto?.sel) S.gesto.sel.fineDueDita(true);
+      if (S.puntatori.size === 2 && EXTRA[strumento()]?.dueDita?.(a, b)) { S.gesto = { sel: EXTRA[strumento()] }; return; }   // 2.5: due dita sulla selezione la ruotano e la ridimensionano
       iniziaGesto(); return;
     }
     if (!scriveIlDito()) { iniziaMano(e); return; }
@@ -350,28 +380,34 @@ function muovi(e) {
   if (!t.gomma && gommaPremuta(e)) { chiudiTratto(); iniziaTratto(e); return; }   // tasto premuto a metà tratto: da qui si cancella
   if (t.strumento === 'forma') { aggiornaForma(t, e); disegnaViva(); return; }
   for (const c of (lista.length ? lista : [e])) { if (t.gomma) cancellaVerso(t, c.clientX, c.clientY); else aggiungiPunto(t, c); }
-  if (!t.gomma) disegnaViva();
+  disegnaViva();
 }
 function su(e) {
   if (e.pointerType === 'pen') { S.ultimaPenna = performance.now(); S.pennaGiu = false; S.tastoMenu = false; }
-  if (S.puntatori.delete(e.pointerId)) { if (S.puntatori.size < 2 && S.gesto) fineGesto(); }
+  if (S.puntatori.delete(e.pointerId) && S.gesto) { if (S.puntatori.size < 2 || S.gesto.sel) fineGesto(); else iniziaGesto(); }
   if (S.mano && S.mano.id === e.pointerId) { lasciaMano(e); return; }
   const ex = EXTRA[strumento()];
   if (ex?.inCorso?.(e.pointerId)) { ex.su(e); return; }
-  if (S.tratto && S.tratto.id === e.pointerId) chiudiTratto(e.type === 'pointercancel' && (S.tratto.punti?.length || 0) < 6);
+  if (S.tratto && S.tratto.id === e.pointerId) chiudiTratto(e.type === 'pointercancel' && !S.tratto.gomma && (S.tratto.punti?.length || 0) < 6);
 }
 // dito che scorre in Scrittura, con inerzia (punto 141); tasto centrale del mouse; doppio tocco per ingrandire
 export function iniziaMano(e) { S.mano = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), tipo: e.pointerType, campioni: [[performance.now(), e.clientX, e.clientY]] }; D.contenitore.classList.add('trascina-mano'); catturaPuntatore(e); }
+// scorre il documento; arrivati in fondo, ciò che avanza tira su un foglio nuovo (2.6, in 67-pagine.js)
+function scorriDi(dx, dy) { if (D.fondo?.tira(dy)) dy = 0; D.contenitore.scrollBy(dx, dy); }
+function campiona(lista, x, y) { const ora = performance.now(); lista.push([ora, x, y]); while (lista.length > 2 && ora - lista[0][0] > 100) lista.shift(); }
 function muoviMano(e) {
-  const m = S.mano; D.contenitore.scrollBy(m.x - e.clientX, m.y - e.clientY); m.x = e.clientX; m.y = e.clientY;
-  const ora = performance.now(); m.campioni.push([ora, e.clientX, e.clientY]); while (m.campioni.length > 2 && ora - m.campioni[0][0] > 100) m.campioni.shift();
+  const m = S.mano; scorriDi(m.x - e.clientX, m.y - e.clientY); m.x = e.clientX; m.y = e.clientY;
+  campiona(m.campioni, e.clientX, e.clientY);
 }
-function lasciaMano() {
+function lasciaMano(e) {
   const m = S.mano; S.mano = null; D.contenitore.classList.remove('trascina-mano');
-  if (!m) return;
+  if (!m || D.fondo?.lascia(e?.type === 'pointercancel')) return;
   if (m.tipo === 'touch' && performance.now() - m.t0 < 250 && Math.hypot(m.x - m.x0, m.y - m.y0) < 10) { toccoDoppio(m.x0, m.y0); return; }
-  if (m.campioni.length < 2) return;
-  const a = m.campioni[0], b = m.campioni[m.campioni.length - 1], dt = b[0] - a[0]; if (dt <= 0) return;
+  lancia(m.campioni);
+}
+function lancia(campioni) {   // inerzia dopo aver lasciato
+  if (campioni.length < 2) return;
+  const a = campioni[0], b = campioni[campioni.length - 1], dt = b[0] - a[0]; if (dt <= 0) return;
   let vx = (a[1] - b[1]) / dt, vy = (a[2] - b[2]) / dt;
   if (Math.hypot(vx, vy) < 0.3) return;
   let prima = performance.now();
@@ -383,24 +419,36 @@ function lasciaMano() {
   S.inerzia = requestAnimationFrame(passo);
 }
 function fermaInerzia() { if (S.inerzia) cancelAnimationFrame(S.inerzia); S.inerzia = 0; }
-function iniziaGesto() {
-  const [a, b] = [...S.puntatori.values()];
-  S.gesto = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: D.v.currentScale, c: [(a.x + b.x) / 2, (a.y + b.y) / 2], c0: [(a.x + b.x) / 2, (a.y + b.y) / 2], t0: performance.now(), mosso: 0, zoom: false };
+// gesti con più dita (2.6). Quando il dito scrive: due dita scorrono e basta, tre dita ingrandiscono. Quando il dito scorre
+// (c'è la penna) il pizzico con due dita ingrandisce come sempre. Centro e apertura sono la media di tutte le dita.
+function misuraDita() {
+  const d = [...S.puntatori.values()], x = d.reduce((s, q) => s + q.x, 0) / d.length, y = d.reduce((s, q) => s + q.y, 0) / d.length;
+  return { c: [x, y], apertura: d.reduce((s, q) => s + Math.hypot(q.x - x, q.y - y), 0) / d.length || 1 };
+}
+function iniziaGesto() {   // si richiama a ogni dito che si aggiunge o si alza: la misura riparte da lì, senza salti
+  const p = S.gesto && !S.gesto.sel ? S.gesto : null, { c, apertura } = misuraDita(), dita = S.puntatori.size;
+  S.gesto = { a0: apertura, s0: D.v.currentScale, c, c0: c, t0: p?.t0 ?? performance.now(), mosso: p?.mosso || 0, zoom: false, zoomato: p?.zoomato || p?.zoom, dita, max: Math.max(dita, p?.max || 0),
+    puoZoom: dita >= 3 || !scriveIlDito(), campioni: [[performance.now(), ...c]] };
 }
 function muoviGesto() {
-  const g = S.gesto, [a, b] = [...S.puntatori.values()]; if (!g || !b) return;
-  if (g.sel) { g.sel.muoviDueDita(a, b); return; }
-  const c = [(a.x + b.x) / 2, (a.y + b.y) / 2], pan = [c[0] - g.c[0], c[1] - g.c[1]]; g.c = c;
+  const g = S.gesto; if (!g) return;
+  if (g.sel) { const [a, b] = [...S.puntatori.values()]; if (b) g.sel.muoviDueDita(a, b); return; }
+  const { c, apertura } = misuraDita(), pan = [c[0] - g.c[0], c[1] - g.c[1]]; g.c = c;
   g.mosso = Math.max(g.mosso, Math.hypot(c[0] - g.c0[0], c[1] - g.c0[1]));
-  const rapporto = Math.hypot(a.x - b.x, a.y - b.y) / g.d0, obiettivo = limita(g.s0 * rapporto, 0.5, 5);
-  if (Math.abs(rapporto - 1) > 0.04) g.zoom = true;
+  campiona(g.campioni, ...c);
+  const rapporto = apertura / g.a0, obiettivo = limita(g.s0 * rapporto, 0.5, 5);
+  if (Math.abs(rapporto - 1) > 0.04 && g.puoZoom && !g.zoom) { g.zoom = true; D.fondo?.lascia(true); }
+  if (Math.abs(rapporto - 1) > 0.25 && !g.puoZoom && !L.imp.dettoTreDita) { impostaL('dettoTreDita', true); avviso('Quando il dito scrive, due dita scorrono e tre ingrandiscono', { durata: 5000 }); }
   if (g.zoom && Math.abs(obiettivo - D.v.currentScale) >= 0.01) D.v.updateScale({ scaleFactor: obiettivo / D.v.currentScale, origin: c, drawingDelay: 400, pan });
-  else if (g.mosso > 6) D.contenitore.scrollBy(-pan[0], -pan[1]);
+  else if (g.mosso > 6 || g.zoom) scorriDi(-pan[0], -pan[1]);
 }
 function fineGesto() {   // tocco con due dita: annulla (2.2)
   const g = S.gesto; S.gesto = null;
   if (g?.sel) { g.sel.fineDueDita(); return; }
-  if (g && !g.zoom && g.mosso < 12 && performance.now() - g.t0 < 300 && S.fatti.length) { annulla(); avviso('Annullato'); }
+  if (!g) return;
+  if (D.fondo?.lascia()) return;
+  if (!g.zoom && !g.zoomato && g.max === 2 && g.mosso < 12 && performance.now() - g.t0 < 300 && S.fatti.length) { annulla(); avviso('Annullato'); return; }
+  if (!g.zoom && !g.zoomato && g.mosso > 12) lancia(g.campioni);
 }
 function sopra(e) { if (e.pointerType === 'pen') { S.ultimaPenna = performance.now(); if (e.type === 'pointerleave') S.tastoSospeso = false; else sospesa(e); } }
 
@@ -414,8 +462,8 @@ function applica(op, verso) {
   EXTRA.seleziona?.svuota?.();
   daSalvare(cambiati); disegnaBarra();
 }
-export function annulla() { const op = S.fatti.pop(); if (!op) return; S.rifatti.push(op); applica(op, -1); }
-export function ripeti() { const op = S.rifatti.pop(); if (!op) return; S.fatti.push(op); applica(op, 1); }
+export function annulla() { const op = S.fatti.pop(); if (!op) return; S.rifatti.push(op); S.anima = { nome: 'annulla', da: performance.now() }; applica(op, -1); }
+export function ripeti() { const op = S.rifatti.pop(); if (!op) return; S.fatti.push(op); S.anima = { nome: 'ripeti', da: performance.now() }; applica(op, 1); }
 function cancellaPagina() {
   const i = (D.v?.currentPageNumber || 1) - 1, lista = segniPagina(i);
   chiudiOpzioni();
@@ -457,9 +505,25 @@ addEventListener('pagehide', () => { salvaOra(); });
 
 // ---------- barra degli strumenti (punto 68) e opzioni (punti 69-72) ----------
 const PRINCIPALI = ['penna', 'evidenziatore', 'gomma'], ALTRI = ['forma', 'testo', 'seleziona'];
+// 2.6: icone a colori, ferme; quella appena scelta si anima una volta. La barra si ridisegna spesso: l'animazione riprende da dov'era.
+const DURATA_ANIMA = 700;
+function iconaBarra(nome) {
+  return conAnima(iconaColore(nome, nome === 'penna' ? colori().penna : nome === 'evidenziatore' ? colori().evidenziatore : null), nome);
+}
+function conAnima(s, nome) {
+  const a = S.anima, passati = a ? performance.now() - a.da : 1e9;
+  if (a?.nome === nome && passati < DURATA_ANIMA) { s.classList.add('anima'); s.style.setProperty('--gia', -Math.round(passati) + 'ms'); }
+  return s;
+}
+function animaTocco(e) {   // pulsanti che non cambiano strumento: dito, immagine, altri
+  const s = e.target.closest?.('.strumento')?.querySelector('.ic'); if (!s) return;
+  const nome = /\bi-([a-z]+)/.exec(s.getAttribute('class'))?.[1];
+  if (nome) S.anima = { nome, da: performance.now() };
+  s.classList.remove('anima'); void s.getBoundingClientRect(); s.style.removeProperty('--gia'); s.classList.add('anima');
+}
 function menuAltri(ancora) {
   menu(ancora, [
-    ...ALTRI.map(n => ({ testo: NOMI[n], icona: ICONE[n], valore: TASTI[n], fai: () => scegliStrumento(n) })),
+    ...ALTRI.map(n => ({ testo: NOMI[n], icona: iconaBarra(ICONE[n]), valore: TASTI[n], fai: () => scegliStrumento(n) })),
     { separatore: true },
     { testo: 'Immagine', icona: 'immagine', fai: () => EXTRA.inserisci?.immagine() },
     { testo: 'Firma', icona: 'firma', fai: () => EXTRA.inserisci?.firma() }
@@ -477,20 +541,20 @@ export function disegnaBarra() {
   const stretto = stretta(), st = strumento(), k = chiaveColore(), attuale = colori()[k];
   if (!S.volo) { const lato = latoBarra(); mettiLato(b, lato); if (S.zona && S.attivo) S.zona.dataset.barra = lato; }
   const strum = n => el('button.strumento', { type: 'button', 'aria-label': NOMI[n], title: NOMI[n] + ' (' + TASTI[n] + ')', 'aria-pressed': String(st === n),
-    onclick: () => (st === n ? (S.opzioni ? chiudiOpzioni() : apriOpzioni()) : scegliStrumento(n)) }, icona(ICONE[n]));
+    onclick: () => (st === n ? (S.opzioni ? chiudiOpzioni() : apriOpzioni()) : scegliStrumento(n)) }, iconaBarra(ICONE[n]));
   const sep = () => el('span.sep', { 'aria-hidden': 'true' });
   const figli = [];
   if (L.imp.haPenna) figli.push(el('button.strumento.dito', { type: 'button', 'aria-label': 'Scrivi con il dito', title: 'Scrivi con il dito', 'aria-pressed': String(!!L.imp.dito),
-    onclick: async () => { await impostaL('dito', !L.imp.dito); disegnaBarra(); avviso(L.imp.dito ? 'Ora il dito scrive, due dita scorrono' : 'Ora il dito scorre'); } }, icona('dito')), sep());
+    onclick: async () => { await impostaL('dito', !L.imp.dito); disegnaBarra(); avviso(L.imp.dito ? 'Ora il dito scrive, due dita scorrono, tre ingrandiscono' : 'Ora il dito scorre'); } }, iconaBarra('dito')), sep());
   figli.push(...PRINCIPALI.map(strum));
-  if (S.gommaAlternata) figli.push(el('button.strumento.gomma-tasto', { type: 'button', 'aria-label': 'Gomma del tasto della penna attiva: tocca per spegnerla', title: 'Gomma del tasto della penna', 'aria-pressed': 'true', onclick: () => { S.gommaAlternata = false; disegnaBarra(); } }, icona('gomma')));
+  if (S.gommaAlternata) figli.push(el('button.strumento.gomma-tasto', { type: 'button', 'aria-label': 'Gomma del tasto della penna attiva: tocca per spegnerla', title: 'Gomma del tasto della penna', 'aria-pressed': 'true', onclick: () => { S.gommaAlternata = false; disegnaBarra(); } }, iconaBarra('gomma')));
   if (stretto) {   // sul telefono: uno spazio per gli altri strumenti
     const altro = ALTRI.includes(st);
     figli.push(el('button.strumento', { type: 'button', 'aria-label': altro ? NOMI[st] + ', altri strumenti' : 'Altri strumenti', 'aria-pressed': String(altro),
-      onclick: e => (altro && !S.opzioni ? apriOpzioni() : menuAltri(e.currentTarget)) }, icona(altro ? ICONE[st] : 'altri')));
+      onclick: e => (altro && !S.opzioni ? apriOpzioni() : menuAltri(e.currentTarget)) }, iconaBarra(altro ? ICONE[st] : 'altri')));
   } else {
-    figli.push(...ALTRI.map(strum), bottoneIcona('immagine', 'Inserisci un\'immagine o la firma', e => menu(e.currentTarget, [
-      { testo: 'Immagine', icona: 'immagine', fai: () => EXTRA.inserisci?.immagine() }, { testo: 'Firma', icona: 'firma', fai: () => EXTRA.inserisci?.firma() }], { titolo: 'Inserisci' }), 'strumento'));
+    figli.push(...ALTRI.map(strum), el('button.strumento', { type: 'button', 'aria-label': 'Inserisci un\'immagine o la firma', title: 'Inserisci un\'immagine o la firma', onclick: e => menu(e.currentTarget, [
+      { testo: 'Immagine', icona: 'immagine', fai: () => EXTRA.inserisci?.immagine() }, { testo: 'Firma', icona: 'firma', fai: () => EXTRA.inserisci?.firma() }], { titolo: 'Inserisci' }) }, iconaBarra('immagine')));
   }
   figli.push(sep());
   const conColore = !['gomma', 'seleziona'].includes(st);
@@ -507,9 +571,10 @@ export function disegnaBarra() {
     }
     figli.push(sep());
   }
-  const a = bottoneIcona('annulla', 'Annulla (Ctrl+Z)', annulla, 'strumento'), r = bottoneIcona('ripeti', 'Ripeti (Ctrl+Maiusc+Z)', ripeti, 'strumento');
+  const a = bottoneIcona('annulla', 'Annulla (Ctrl+Z)', annulla, 'strumento.freccia-barra'), r = bottoneIcona('ripeti', 'Ripeti (Ctrl+Maiusc+Z)', ripeti, 'strumento.freccia-barra');
+  conAnima(a.firstChild, 'annulla'); conAnima(r.firstChild, 'ripeti');
   a.disabled = !S.fatti.length; r.disabled = !S.rifatti.length;
-  figli.push(a, r, sep(), el('button.strumento', { type: 'button', 'aria-label': 'Leggi', title: 'Leggi (Esc)', onclick: () => impostaStato('lettura', { daUtente: true }) }, icona('libro')));
+  figli.push(a, r, sep(), el('button.strumento', { type: 'button', 'aria-label': 'Leggi', title: 'Leggi (Esc)', onclick: () => impostaStato('lettura', { daUtente: true }) }, iconaBarra('libro')));
   b.replaceChildren(...figli);
 }
 // tavolozza (2.3): colori, colori personali, spessore con anteprima del tratto. Resta aperta mentre scegli;
@@ -566,6 +631,10 @@ export function apriOpzioni() {
       onclick: async () => { if (!EXTRA.testo?.corpo?.(v)) await impostaL('corpo', v); chiudiOpzioni(); disegnaBarra(); } }, el('span.lettera', { style: { fontSize: Math.round(v * 0.9 + 4) + 'px' }, testo: 'A' })))));
     o.append(tinte(COLORI_PENNA, c.colore));
   } else if (st === 'gomma') {
+    const nota = () => (gommaPuntuale() ? 'Toglie solo la parte di tratto su cui passi. Testi e immagini si cancellano con Segno intero.' : 'Toglie per intero ogni segno che tocca.'), n = el('p.nota-tav', { testo: nota() });
+    o.append(segmenti([['intero', 'Segno intero'], ['punto', 'Solo dove passi']], gommaPuntuale() ? 'punto' : 'intero', 'Come cancella la gomma', v => { impostaL('gomma', v); n.textContent = nota(); }), n);
+    o.append(el('div.fila', { role: 'group', 'aria-label': 'Grandezza della gomma' }, MISURE_GOMMA.map((v, i) => el('button.taglia', { type: 'button', 'aria-label': 'Gomma ' + ['piccola', 'media', 'grande'][i], title: 'Gomma ' + ['piccola', 'media', 'grande'][i], 'aria-pressed': String(v === raggioGomma()),
+      onclick: async () => { await impostaL('gommaMisura', v); chiudiOpzioni(); } }, el('span.giro', { style: { width: v * 2 + 'px', height: v * 2 + 'px' } })))));
     o.append(el('button.btn', { type: 'button', onclick: cancellaPagina }, icona('cestino'), 'Cancella i segni di questa pagina'));
     o.append(el('p.nota-tav', { testo: tastoPenna() === 'nessuno' ? 'Il tasto della penna non fa nulla: lo cambi nelle Impostazioni.' : tastoPenna() === 'alterna' ? 'Premi una volta il tasto della penna, vicino allo schermo, per passare alla gomma e tornare indietro.' : 'Con la penna basta tenere premuto il tasto laterale.' }));
   }
@@ -681,7 +750,7 @@ D.strumenti = {
     S.cv = S.viva.getContext('2d');
     S.barra = el('div.barra-strumenti', { role: 'toolbar', 'aria-label': 'Strumenti di scrittura', title: 'Tieni premuta la barra per spostarla', hidden: true });
     zona.append(S.viva, S.barra);
-    trascinabile(S.barra);
+    trascinabile(S.barra); S.barra.addEventListener('click', animaTocco);
     misuraViva();
     osservaZona?.disconnect(); osservaZona = new ResizeObserver(() => { misuraViva(); disegnaBarra(); aggiornaTeleDopo(); }); osservaZona.observe(zona);
     const c = D.contenitore;
