@@ -3,7 +3,8 @@ import { $, el, emetti, ascolta, limita, stretta, rimanda, numero } from './20-b
 import { icona, bottoneIcona, menu, avviso, chiedi, striscia, indietro, vai, chiudiUltimo, livelliAperti, apriLivello } from './25-interfaccia.js';
 import { leggi, scrivi, segniDi, imposta } from './30-archivio.js';
 import { carica, apriDocumento, miniatura } from './40-pdf.js';
-import { L, salvaScheda, impostaL, rinomina, sposta, preferito, condividi, salvaCopia, dettagli, spostaNelCestino, dimenticaMiniatura } from './50-libreria.js';
+import { E, togliEsterno } from './48-esterni.js';
+import { L, salvaScheda, impostaL, rinomina, sposta, preferito, condividi, salvaCopia, dettagli, spostaNelCestino, dimenticaMiniatura, importa } from './50-libreria.js';
 
 // stato del documento aperto. "strumenti" lo registra 65-scrittura.js
 export const D = { aperto: false, scheda: null, segni: [], compito: null, doc: null, v: null, bus: null, contenitore: null, stato: 'lettura', password: null, strumenti: null, miniDaRifare: false, radice: null, fondo: null, ultimaPenna: -1e9, intero: false };
@@ -188,7 +189,7 @@ function esitoRicerca({ matchesCount, state }) {
 
 // ---------- stato: Lettura e Scrittura (punto 58) ----------
 export async function impostaStato(nuovo, { daUtente = false } = {}) {
-  if (!D.aperto) return;
+  if (!D.aperto || (nuovo === 'scrittura' && D.scheda?.esterno)) return;   // 2.7: in sola lettura non si scrive
   if (daUtente) {
     if (nuovo === 'lettura' && L.imp.haPenna) impostaL('letturaScelta', true);   // in memoria subito, sul disco dopo
     if (nuovo === 'scrittura') impostaL('letturaScelta', false);
@@ -196,7 +197,7 @@ export async function impostaStato(nuovo, { daUtente = false } = {}) {
   D.stato = nuovo;
   D.contenitore.classList.toggle('lettura', nuovo === 'lettura');
   D.contenitore.classList.toggle('scrittura', nuovo === 'scrittura');
-  D.radice.querySelector('.scrivi').hidden = nuovo !== 'lettura';
+  D.radice.querySelector('.scrivi').hidden = nuovo !== 'lettura' || !!D.scheda.esterno;
   if (nuovo === 'scrittura') D.strumenti?.attiva(); else D.strumenti?.disattiva();
 }
 
@@ -255,7 +256,7 @@ function gestoLettura(c) {
 // in Lettura la penna è un segnale: se plico non ha ancora scelto Leggi, passa a Scrittura
 function sentePenna(c) {
   const sente = e => {
-    if (e.pointerType !== 'pen' || D.stato !== 'lettura') return;
+    if (e.pointerType !== 'pen' || D.stato !== 'lettura' || D.scheda?.esterno) return;
     if (L.imp.letturaScelta && L.imp.haPenna) return;
     if (!L.imp.haPenna) impostaL('haPenna', true);
     if (L.imp.letturaScelta) return;
@@ -288,8 +289,26 @@ function tasti(e) {
 addEventListener('keydown', tasti);
 
 // ---------- menu del documento aperto (punto 77) ----------
+// 2.7: il PDF aperto in sola lettura entra in libreria e si riapre alla stessa pagina, pronto per scriverci
+async function aggiungiEsterno() {
+  const est = E.attuale; if (!est || !D.scheda?.esterno) return;
+  const pagina = D.v?.currentPageNumber || 1;
+  const [s] = await importa([est.file], { cartella: null });
+  if (!s) return;
+  s.pagina = pagina; await salvaScheda(s, { metadati: false });
+  await togliEsterno(est.voce.id);
+  vai('#doc-' + s.id, { sostituisci: true });
+}
 function menuAperto(ancora) {
   const s = D.scheda;
+  if (s.esterno) return menu(ancora, [
+    { testo: 'Aggiungi alla libreria', icona: 'importa', fai: aggiungiEsterno },
+    { separatore: true },
+    { testo: 'Cerca nel testo', icona: 'lente', fai: cerca },
+    { testo: 'Vai alla pagina', icona: 'vai', valore: D.v ? D.v.currentPageNumber + ' / ' + D.doc.numPages : '', fai: vaiAPagina },
+    { testo: 'Scorri le pagine', icona: 'pagine', fai: apriScorri },
+    { testo: D.intero ? 'Esci dallo schermo intero' : 'Schermo intero', icona: D.intero ? 'finestra' : 'schermo', fai: () => schermoIntero() }
+  ], { titolo: s.nome });
   menu(ancora, [
     { testo: 'Cerca nel testo', icona: 'lente', fai: cerca },
     { testo: 'Vai alla pagina', icona: 'vai', valore: D.v ? D.v.currentPageNumber + ' / ' + D.doc.numPages : '', fai: vaiAPagina },
@@ -312,19 +331,20 @@ function menuAperto(ancora) {
   ], { titolo: s.nome });
 }
 async function condividiAperto() { await D.strumenti?.salvaOra(); condividi(D.scheda, D.password); }
-async function rinominaAperto() { if (await rinomina(D.scheda)) { D.radice.querySelector('.titolo').textContent = D.scheda.nome; document.title = D.scheda.nome + ' - plico'; } }
+async function rinominaAperto() { if (!D.scheda.esterno && await rinomina(D.scheda)) { D.radice.querySelector('.titolo').textContent = D.scheda.nome; document.title = D.scheda.nome + ' - plico'; } }
 // ---------- apertura e chiusura ----------
 // ricarica: lo stesso documento con le pagine cambiate; restano (2.6) lettura o scrittura e l'ingrandimento. pagina: dove andare
 export async function apri(idd, { ricarica = false, pagina } = {}) {
   if (D.aperto && D.scheda?.id === idd && !ricarica) return;
   const prima = ricarica && D.v ? { stato: D.stato, scala: D.v.currentScaleValue } : null;
   await chiudi({ silenzioso: ricarica });
-  const s = L.docs.get(idd) || await leggi('documenti', idd);
+  const est = E.attuale?.voce.id === idd ? E.attuale : null;   // 2.7: sola lettura, il PDF si legge dal file e non dall'archivio
+  const s = est ? est.voce : L.docs.get(idd) || await leggi('documenti', idd);
   if (!s || s.rimosso) { avviso('Questo documento non c\'è più.'); vai('#libreria', { sostituisci: true }); return; }
-  const base = await leggi('basi', idd);
+  const base = est ? est.file : await leggi('basi', idd);
   if (!base) { avviso('Il PDF di questo documento non è ancora su questo dispositivo. Arriverà con la sincronizzazione.', { durata: 6000 }); vai('#libreria', { sostituisci: true }); return; }
   if (pagina) s.pagina = pagina;
-  D.scheda = s; D.segni = await segniDi(idd); D.aperto = true; D.miniDaRifare = false; D.password = null;
+  D.scheda = s; D.segni = est ? [] : await segniDi(idd); D.aperto = true; D.miniDaRifare = false; D.password = null;
   const stretto = stretta();
 
   const contenitore = el('div.visore.lettura', { tabindex: '-1' }, el('div.pdfViewer'));
@@ -334,8 +354,10 @@ export async function apri(idd, { ricarica = false, pagina } = {}) {
   const puntini = bottoneIcona('puntini', 'Altre azioni', e => menuAperto(e.currentTarget));
   const testa = el('header.testa-doc', null,
     bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), titoli,
+    est ? el('span.pillola-sola', { title: 'Questo PDF non è salvato in plico' }, icona('occhio'), el('span', { testo: 'Sola lettura' })) : null,
+    est ? el('button.btn.primario.piccolo.aggiungi-libreria', { type: 'button', title: 'Aggiungi alla libreria', onclick: aggiungiEsterno }, icona('importa'), el('span', { testo: 'Aggiungi alla libreria' })) : null,
     el('button.indicatore', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false' }),
-    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
+    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), est ? null : bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
   const esciIntero = el('button.esci-intero', { type: 'button', 'aria-label': 'Esci dallo schermo intero', title: 'Esci dallo schermo intero (Esc)', hidden: true, onclick: () => schermoIntero(false) }, icona('finestra'));
   const indicatoreIntero = el('button.indicatore-intero', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false', hidden: true });
   zona.append(esciIntero, indicatoreIntero);
@@ -406,9 +428,9 @@ export async function apri(idd, { ricarica = false, pagina } = {}) {
   if (s.pagine !== D.doc.numPages) { s.pagine = D.doc.numPages; salvaScheda(s, { metadati: false }); }
   if (s.protetto && !(await leggi('miniature', s.id))) D.miniDaRifare = true;
   s.aperto = Date.now(); salvaScheda(s, { metadati: false });
-  await impostaL('ultimoAperto', s.id);
+  if (!est) await impostaL('ultimoAperto', s.id);
 
-  const inScrittura = L.apriInScrittura === s.id || (L.imp.haPenna && !L.imp.letturaScelta);
+  const inScrittura = !est && (L.apriInScrittura === s.id || (L.imp.haPenna && !L.imp.letturaScelta));
   L.apriInScrittura = null;
   await impostaStato(prima ? prima.stato : inScrittura ? 'scrittura' : 'lettura');
   armaGuardiaDoc();
@@ -431,7 +453,7 @@ export async function chiudi({ silenzioso = false } = {}) {
   try { D.v?.setDocument(null); D.link?.setDocument(null); D.trova?.setDocument(null); } catch {}
   D.v = null; D.doc = null; D.compito = null; D.bus = null; D.aperto = false; D.scheda = null; D.segni = []; D.password = null; D.radice = null; D.contenitore = null;
   if (compito) setTimeout(() => compito.destroy().catch(() => {}), 800);   // il visore vecchio finisce le letture in corso, poi si libera (niente errori "Transport destroyed")
-  if (s && !silenzioso) emetti('documento:chiuso', { id: s.id, password });
+  if (s && !silenzioso && !s.esterno) emetti('documento:chiuso', { id: s.id, password });
 }
 ascolta('libreria:cambiata', ({ doc } = {}) => {   // un cambio dalla sincronizzazione o da un menu: tieni aggiornato il titolo
   if (D.aperto && doc === D.scheda?.id && D.radice) { const t = D.radice.querySelector('.titolo'); if (t) t.textContent = D.scheda.nome; }

@@ -92,7 +92,7 @@ EXTRA.testo = {
     if (!t.mosso) return;
     pulisciViva();
     const c = S.cv, d = S.dViva || 1, z = S.zona.getBoundingClientRect();
-    c.setTransform(d, 0, 0, d, 0, 0); c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = '#C99A4E';
+    c.setTransform(d, 0, 0, d, 0, 0); c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = '#4A66D9';
     c.strokeRect(Math.min(t.x, t.ax) - z.left, Math.min(t.y, t.ay) - z.top, Math.abs(t.ax - t.x), Math.abs(t.ay - t.y)); c.setLineDash([]);
   },
   su(e) { const t = T.tocco; T.tocco = null; if (!t) return; pulisciViva(); if (!t.mosso) toccoTesto(t.x, t.y); else if (e.type === 'pointerup') riquadroTesto(t); },
@@ -165,7 +165,7 @@ function anteprima(tr) {
     const t = trasforma(s, tr);
     if (t.tipo === 'tratto') riempiViva(c, t, t.strumento === 'evidenziatore' ? 0.6 : 1);
     else {
-      c.setLineDash([4, 3]); c.lineWidth = 1 / p.vp.scale * 1.5; c.strokeStyle = '#C99A4E'; c.beginPath();
+      c.setLineDash([4, 3]); c.lineWidth = 1 / p.vp.scale * 1.5; c.strokeStyle = '#4A66D9'; c.beginPath();
       if (t.rett) { angoliDi(t).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); } else { const r = rettDi(t); c.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
       c.stroke(); c.setLineDash([]);
       if (t.tipo === 'evidenzia') { c.globalAlpha = 0.5; c.fillStyle = t.colore; for (const [a, b, cc, d] of t.riquadri) c.fillRect(a, b, cc - a, d - b); c.globalAlpha = 1; } }
@@ -284,7 +284,7 @@ EXTRA.seleziona = {
       o.ora = [x, y];
       pulisciViva();
       const c = S.cv, d = S.dViva || 1, z = S.zona.getBoundingClientRect();
-      c.setTransform(d, 0, 0, d, 0, 0); c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = '#C99A4E'; c.fillStyle = 'rgba(201,154,78,.10)';
+      c.setTransform(d, 0, 0, d, 0, 0); c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = '#4A66D9'; c.fillStyle = 'rgba(74,102,217,.10)';
       const x0 = Math.min(o.schermo[0], e.clientX) - z.left, y0 = Math.min(o.schermo[1], e.clientY) - z.top, w = Math.abs(e.clientX - o.schermo[0]), h = Math.abs(e.clientY - o.schermo[1]);
       c.fillRect(x0, y0, w, h); c.strokeRect(x0, y0, w, h); c.setLineDash([]);
     }

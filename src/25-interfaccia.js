@@ -8,6 +8,7 @@ const ICONE = {
   cartella: 'M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
   nuovaCartella: 'M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z M12 10.5v5 M9.5 13h5',
   ingranaggio: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  occhio: 'M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0 -6',
   lente: 'M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0 M20 20l-4.4-4.4',
   importa: 'M6.5 3.5h7l4 4v13h-11z M13.5 3.5v4h4 M12 11v6 M9 14h6',
   elenco: 'M8.5 6.5h11 M8.5 12h11 M8.5 17.5h11 M4.5 6.5h.01 M4.5 12h.01 M4.5 17.5h.01',
@@ -114,9 +115,9 @@ export function icona(nome, classe = 'ic') {
   const p = document.createElementNS(ns, 'path'); p.setAttribute('d', ICONE[nome] || ICONE.documenti); s.append(p);
   return s;
 }
-export function marchio(px = 28) {   // il plico legato: due fogli e un tratto a mano color ottone (appendice A6)
+export function marchio(px = 28) {   // 2.7: l'evidenziatore inclinato, al centro di un riquadro blu notte che si stacca dal tema chiaro
   const t = document.createElement('template');
-  t.innerHTML = `<svg viewBox="0 0 64 64" width="${px}" height="${px}" aria-hidden="true" class="marchio"><rect width="64" height="64" rx="14" fill="#0E1D2A"/><rect x="13" y="14" width="30" height="40" rx="3" fill="#5F7280" transform="rotate(-11 28 34)"/><g transform="rotate(3 33 32)"><path d="M20 11.5h20.5l8 8V51a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V14.5a3 3 0 0 1 3-3z" fill="#E9EDEC"/><path d="M40.5 11.5v5a3 3 0 0 0 3 3h5z" fill="#BFCACE"/><path d="M22 27.5h21M22 32.5h21M22 37.5h14" stroke="#CBD4D7" stroke-width="1.3" stroke-linecap="round"/></g><path d="M8.5 42c7-2.4 14 1.1 21.5-.4 5.8-1.2 11-5.6 9.4-9-1.6-3.4-7.6-1.1-6.2 3.6 1.6 5.2 10.6 6.2 21.8 1.6" fill="none" stroke="#C99A4E" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  t.innerHTML = `<svg viewBox="0 0 64 64" width="${px}" height="${px}" aria-hidden="true" class="marchio"><rect width="64" height="64" fill="#1B2559"/><g transform="translate(32 32) rotate(38)"><path fill="#FFE27A" d="M-4 23 4 20 5.5 13h-11z"/><rect fill="#C9D3FF" x="-6.5" y="9" width="13" height="4.5"/><rect fill="#F6F7FD" x="-8" y="-23" width="16" height="32" rx="4"/><rect fill="#4A66D9" x="-8" y="-3" width="16" height="5"/></g></svg>`;
   return t.content.firstChild;
 }
 export function bottoneIcona(nome, etichetta, azione, classe = 'bi') {

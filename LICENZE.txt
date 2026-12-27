@@ -4,7 +4,7 @@ Componenti di terze parti contenuti in questo sito
 lib/pdfjs/            pdf.js 6.4.299 (build legacy), Mozilla. Licenza Apache 2.0 (lib/pdfjs/LICENSE).
                       Contiene i font standard Foxit e Liberation e le mappe dei caratteri (cmaps), con le rispettive licenze.
 src/35-freehand.js    perfect-freehand 1.2.3, Stephen Ruiz Ltd. Licenza MIT (testo qui sotto). Incluso in index.html.
-src/font/             Space Grotesk, Space Mono, Poppins (pacchetti @fontsource 5.3.0). SIL Open Font License 1.1.
+src/font/             DM Sans 6.0.0 (@fontsource-variable), Bricolage Grotesque 6.0.1 (@fontsource). SIL Open Font License 1.1.
                       Inclusi in index.html.
 esempi/prova.pdf      Documento di esempio con testo fittizio, creato per plico.
 
@@ -30,5 +30,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---- SIL Open Font License 1.1 ----
-Space Grotesk: Copyright 2020 The Space Grotesk Project Authors. Space Mono: Copyright 2016 Google Inc.
-Poppins: Copyright 2020 The Poppins Project Authors. Testo della licenza: https://openfontlicense.org
+DM Sans: Copyright 2014 The DM Sans Project Authors. Bricolage Grotesque: Copyright 2022 The Bricolage Grotesque Project Authors.
+Testo della licenza: https://openfontlicense.org

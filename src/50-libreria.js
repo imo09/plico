@@ -7,6 +7,7 @@ import { apriDocumento, miniatura, scomponiBlob, fileDi } from './40-pdf.js';
 import { pdfVuoto } from './41-vuoto.js';
 import { misuraFormato, sfondoDi } from './38-sfondi.js';
 import { riconosci, convertiInPdf, senzaEstensione, TIPI_ACCETTATI, NOMI_FORMATO } from './45-converti.js';
+import { E, caricaEsterni, salvaEsterno, togliEsterno, preparaEsterno, fileEsterno } from './48-esterni.js';
 
 export const COLORI_CARTELLA = [
   { id: 'ottone', nome: 'Ottone', colore: '#C99A4E', tinta: '#F3E7D1' },
@@ -32,6 +33,7 @@ export const L = { docs: new Map(), cartelle: new Map(), imp: {}, vista: 'tutti'
 export async function caricaLibreria() {
   const [docs, cartelle, imp] = await Promise.all([tutti('documenti'), tutti('cartelle'), tutteImpostazioni()]);
   L.docs = new Map(docs.map(d => [d.id, d])); L.cartelle = new Map(cartelle.map(c => [c.id, c])); L.imp = imp; L.pronta = true;
+  await caricaEsterni();
 }
 export const vivi = () => [...L.docs.values()].filter(d => !d.eliminato && !d.rimosso);
 export const cartelleVive = () => [...L.cartelle.values()].filter(c => !c.eliminato && !c.rimosso);
@@ -46,6 +48,7 @@ function discendenti(idc) { const out = []; const giro = x => { for (const f of 
 const docsIn = idc => vivi().filter(d => d.cartella === idc);
 
 export async function salvaScheda(s, { metadati = true } = {}) {
+  if (s.esterno) return salvaEsterno(s);   // sola lettura: si aggiorna solo la voce dei recenti
   if (metadati) s.modificato = Date.now();
   L.docs.set(s.id, s);
   await scrivi('documenti', s);
@@ -235,7 +238,7 @@ export async function importa(files, { cartella, chiedi: domanda = false } = {})
 }
 const riconosciNome = n => { const e = (/\.([a-z0-9]+)$/i.exec(n || '') || [])[1]?.toLowerCase() || ''; return { pdf: 'PDF', epub: 'EPUB', fb2: 'FB2', cbz: 'Fumetto', jpg: 'Immagine', jpeg: 'Immagine', png: 'Immagine', webp: 'Immagine', gif: 'Immagine', txt: 'Testo', md: 'Markdown', html: 'HTML', htm: 'HTML' }[e] || 'File'; };
 export function scegliFile(opz = {}) {
-  const inp = el('input', { type: 'file', accept: TIPI_ACCETTATI, multiple: true, style: { display: 'none' } });
+  const inp = el('input', { type: 'file', accept: opz.accept || TIPI_ACCETTATI, multiple: !opz.uno, style: { display: 'none' } });
   inp.addEventListener('change', () => { (opz.dopo || (f => importa(f, { chiedi: true })))(Array.from(inp.files)); inp.remove(); });
   document.body.append(inp); inp.click();
 }
@@ -258,9 +261,55 @@ export async function apriProva() {
     if (s) vai('#doc-' + s.id);
   } catch { avviso('Il documento di prova non è disponibile in questo momento.'); }
 }
+// ---------- 2.7: sola lettura ----------
+const ePdf = f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf';
+export async function apriEsterno(file, handle = null) {
+  if (!ePdf(file)) { avviso('In sola lettura si aprono solo i PDF.'); return; }
+  await preparaEsterno(file, handle);
+  vai('#esterno');
+}
+export async function apriSenzaImportare() {
+  if (window.showOpenFilePicker) {
+    try { const [h] = await window.showOpenFilePicker({ types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] }); return apriEsterno(await h.getFile(), h); }
+    catch (e) { if (e?.name === 'AbortError') return; console.error(e); }
+  }
+  scegliFile({ accept: 'application/pdf,.pdf', uno: true, dopo: f => f[0] && apriEsterno(f[0]) });
+}
+export async function riapriEsterno(v) {
+  const f = await fileEsterno(v);
+  if (f) return apriEsterno(f, v.handle);
+  avviso('Scegli di nuovo "' + v.file + '": plico non ne tiene una copia.', { durata: 6000 });
+  scegliFile({ accept: 'application/pdf,.pdf', uno: true, dopo: x => x[0] && apriEsterno(x[0]) });
+}
+// un PDF che arriva da fuori (Condividi, Apri con, trascinato): si chiede, o si fa come dicono le Impostazioni. true se è stato aperto in sola lettura
+export async function arrivoPdf(file, handle = null) {
+  if (!ePdf(file)) return false;
+  let m = L.imp.arrivoPdf || 'chiedi';
+  if (m === 'chiedi') m = await scegli('Come vuoi aprire questo PDF?', [
+    { id: 'leggi', testo: 'Solo leggere', sotto: 'Non viene salvato in plico', icona: 'occhio' },
+    { id: 'importa', testo: 'Importa in libreria', sotto: 'Per scriverci sopra e ritrovarlo', icona: 'importa' }], { sotto: file.name });
+  if (m === 'importa') return false;
+  if (m === 'leggi') await apriEsterno(file, handle);
+  return true;   // anche se la scelta è stata chiusa: non si importa
+}
+function menuEsterno(v, ancora) {
+  menu(ancora, [
+    { testo: 'Apri', icona: 'occhio', fai: () => riapriEsterno(v) },
+    { testo: 'Togli dall\'elenco', icona: 'cestino', fai: async () => { await togliEsterno(v.id); ridisegna(); } }
+  ], { titolo: v.nome });
+}
+const pillolaSola = () => el('span.pillola-sola', null, icona('occhio'), el('span', { testo: 'Sola lettura' }));
+function rigaEsterno(v) {
+  return el('div.riga-doc', null,
+    el('button.apri', { type: 'button', onclick: () => riapriEsterno(v) }, el('span.mini', null, icona('occhio')),
+      el('span.testi', null, el('span.nome', { testo: v.nome, translate: 'no' }), el('span.riga', null, el('span', { testo: data(v.aperto) + ' - ' + (v.pagine ?? '-') + ' pag.' + (v.handle ? '' : ' - da scegliere di nuovo') }), pillolaSola()))),
+    bottoneIcona('puntini', 'Azioni per ' + v.nome, e => menuEsterno(v, e.currentTarget)));
+}
+
 export function menuNuovo(ancora) {
   menu(ancora, [
     { testo: 'Importa documenti', valore: '', icona: 'importa', fai: () => scegliFile() },
+    { testo: 'Apri senza importare', icona: 'occhio', fai: apriSenzaImportare },
     { testo: 'Nuovo documento vuoto', icona: 'vuoto', fai: sceltaVuoto },
     { testo: 'Nuova cartella', icona: 'nuovaCartella', fai: () => nuovaCartella(L.vista === 'cartella' ? L.cartella : null) }
   ], { titolo: 'Aggiungi' });
@@ -751,6 +800,7 @@ function pannello() {
     el('div.pannello-testa', null, marchio(30), el('span.nome-app', { testo: 'plico' }), bottoneIcona('ingranaggio', 'Impostazioni', () => vai('#impostazioni'))),
     bersaglio(voce('documenti', 'Tutti i documenti', vivi().length, L.vista === 'tutti' && !L.cerca, () => vai('#libreria')), null),
     voce('stella', 'Preferiti', vivi().filter(d => d.preferito).length, L.vista === 'preferiti', () => vai('#preferiti')),
+    voce('occhio', 'Sola lettura', E.lista.length, L.vista === 'esterni', () => vai('#solalettura')),
     el('span.pannello-titolo', { testo: 'Cartelle' }));
   const giro = (idc, livello) => {
     for (const c of figlieDi(idc)) {
@@ -774,7 +824,7 @@ function barraGiu() {
   const piu = el('button.tondo', { type: 'button', 'aria-label': 'Aggiungi', onclick: e => menuNuovo(e.currentTarget) }, icona('piu'));
   return el('nav.barra-giu', { 'aria-label': 'Sezioni' },
     tab('documenti', 'Documenti', L.vista === 'tutti', () => vai('#libreria')),
-    tab('cartella', 'Cartelle', L.vista === 'cartelle' || L.vista === 'cartella' || L.vista === 'cestino', () => vai('#cartelle')),
+    tab('cartella', 'Cartelle', L.vista === 'cartelle' || L.vista === 'cartella' || L.vista === 'cestino' || L.vista === 'esterni', () => vai('#cartelle')),
     tab('stella', 'Preferiti', L.vista === 'preferiti', () => vai('#preferiti')), piu);
 }
 function testaStretta(cerca) {
@@ -831,12 +881,20 @@ export function mostraLibreria() {
       const docs = ordina(vivi());
       contenuto.append(testata('Tutti i documenti'));
       const ult = L.imp.ultimoAperto && L.docs.get(L.imp.ultimoAperto);
-      if (ult && !ult.eliminato && !ult.rimosso) contenuto.append(el('button.riprendi', { type: 'button', onclick: () => vai('#doc-' + ult.id) },
-        el('span.tondino', null, icona('libro')), el('span.testi', null, el('span.sopratitolo', { testo: 'Riprendi' }), el('span.titolo', { testo: ult.nome + ' - pagina ' + (ult.pagina || 1) + ' di ' + (ult.pagine ?? '-') })), icona('avanti')));
+      const est = E.lista[0];
+      const strisce = el('div.riprendi-coppia', null,
+        ult && !ult.eliminato && !ult.rimosso ? el('button.riprendi', { type: 'button', onclick: () => vai('#doc-' + ult.id) },
+          el('span.tondino', null, icona('libro')), el('span.testi', null, el('span.sopratitolo', { testo: 'Riprendi' }), el('span.titolo', { testo: ult.nome + ' - pagina ' + (ult.pagina || 1) + ' di ' + (ult.pagine ?? '-') })), icona('avanti')) : null,
+        est ? el('button.riprendi.sola', { type: 'button', onclick: () => riapriEsterno(est) },
+          el('span.tondino', null, icona('occhio')), el('span.testi', null, el('span.sopratitolo', { testo: 'Sola lettura - non in libreria' }), el('span.titolo', { testo: est.nome + ' - pagina ' + (est.pagina || 1) + ' di ' + (est.pagine ?? '-') })), icona('avanti')) : null);
+      if (strisce.firstChild) contenuto.append(strisce);
       const pm = promemoria(); if (pm) contenuto.append(pm);
       if (!docs.length) contenuto.append(statoVuoto('Qui arriveranno i tuoi PDF', null, [
         { testo: 'Importa un documento', primario: true, fai: () => scegliFile() }, { testo: 'Crea un documento vuoto', fai: sceltaVuoto }, { testo: 'Apri il documento di prova', fai: apriProva }]));
       else contenuto.append(rigaOrdine(docs.length === 1 ? '1 documento' : docs.length + ' documenti'), documenti(docs, true));
+    } else if (L.vista === 'esterni') {
+      contenuto.append(testata('Sola lettura'), el('p.nota', { style: { margin: 0, color: 'var(--testo-2)' }, testo: 'Questi PDF non sono salvati in plico: resta solo il collegamento al file.' }));
+      contenuto.append(E.lista.length ? el('div.elenco', null, E.lista.map(rigaEsterno)) : statoVuoto('Nessun PDF in sola lettura', 'Apri un PDF senza importarlo: plico ricorda solo dove si trova.', [{ testo: 'Apri un PDF', primario: true, fai: apriSenzaImportare }]));
     } else if (L.vista === 'preferiti') {
       const docs = ordina(vivi().filter(d => d.preferito));
       contenuto.append(testata('Preferiti'), docs.length ? documenti(docs, true) : statoVuoto('Nessun preferito.', 'Tocca la stella nel menu di un documento.'));
@@ -851,6 +909,7 @@ export function mostraLibreria() {
         premiEScegli(b, k); if (puoTrascinare()) trascinabile(b, k); bersaglio(b, c.id); lista.append(b); if (!chiusa(c)) giro(c.id, livello + 1); } };
       giro(null, 0);
       lista.append(el('button.riga-cartella', { type: 'button', onclick: () => nuovaCartella(null) }, el('span.icona-cartella', { style: { background: 'var(--carta)' } }, icona('nuovaCartella')), el('span.etichetta', { testo: 'Nuova cartella' })));
+      lista.append(el('button.riga-cartella', { type: 'button', onclick: () => vai('#solalettura') }, el('span.icona-cartella', { style: { background: 'var(--carta)' } }, icona('occhio')), el('span.etichetta', { testo: 'Sola lettura' }), el('span.mono', { testo: String(E.lista.length) })));
       const cest = [...L.docs.values()].filter(d => d.eliminato && !d.rimosso).length;
       lista.append(el('button.riga-cartella', { type: 'button', onclick: () => vai('#cestino') }, el('span.icona-cartella', { style: { background: 'var(--carta)' } }, icona('cestino')), el('span.etichetta', { testo: 'Cestino' }), el('span.mono', { testo: String(cest) })));
       contenuto.append(lista);
