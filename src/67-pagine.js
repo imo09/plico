@@ -118,6 +118,7 @@ D.fondo = {
 };
 ascolta('documento:aperto', () => {
   const c = D.contenitore; let y = null; togliTiro();
+  if (D.scheda?.esterno) return;   // 2.7: in sola lettura non si aggiungono fogli
   c.addEventListener('touchstart', e => { if (D.stato !== 'lettura') return; if (e.touches.length > 1) D.fondo.lascia(true); y = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
   c.addEventListener('touchmove', e => { if (y === null || D.stato !== 'lettura') return; const q = e.touches[0].clientY; D.fondo.tira(y - q); y = q; }, { passive: true });
   c.addEventListener('touchend', () => { if (D.stato === 'lettura' && y !== null) { y = null; D.fondo.lascia(); } });

@@ -8,8 +8,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#E9EDEC",
-  "theme_color": "#E9EDEC",
+  "background_color": "#F6F7FD",
+  "theme_color": "#F6F7FD",
   "icons": [
     {
       "src": "icone/plico.svg",

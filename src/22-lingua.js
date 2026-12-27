@@ -5,6 +5,15 @@
 import { INGLESE } from './20-base.js';
 
 const DIZ = {
+  // 2.7: sola lettura
+  'Un PDF si può aprire senza importarlo: dal + scegli "Apri senza importare", oppure quando arriva da Condividi o da Apri con scegli "Solo leggere". plico non ne tiene una copia: nell\'elenco Sola lettura resta il collegamento, con la pagina a cui eri arrivato. Se il browser non lascia riaprire il file da solo, ti chiede di sceglierlo di nuovo. Per scriverci sopra tocca "Aggiungi alla libreria". Nelle Impostazioni, sotto Archivio, decidi se plico deve chiedere ogni volta, aprire sempre in sola lettura o importare sempre.': 'You can open a PDF without importing it: from + choose "Open without importing", or when it arrives from Share or Open with choose "Just read". plico keeps no copy: the Read only list keeps the link, with the page you had reached. If the browser won\'t reopen the file by itself, it asks you to choose it again. To write on it tap "Add to library". In Settings, under Storage, decide whether plico should ask every time, always open read-only or always import.',
+  'Sola lettura': 'Read only', 'Sola lettura - non in libreria': 'Read only - not in the library', 'Aggiungi alla libreria': 'Add to library',
+  'Apri senza importare': 'Open without importing', 'Come vuoi aprire questo PDF?': 'How do you want to open this PDF?', 'Solo leggere': 'Just read',
+  'Non viene salvato in plico': 'It is not saved in plico', 'Importa in libreria': 'Import into the library', 'Per scriverci sopra e ritrovarlo': 'To write on it and find it again',
+  'Togli dall\'elenco': 'Remove from the list', 'Questi PDF non sono salvati in plico: resta solo il collegamento al file.': 'These PDFs are not saved in plico: only the link to the file is kept.',
+  'Nessun PDF in sola lettura': 'No read-only PDFs', 'Apri un PDF senza importarlo: plico ricorda solo dove si trova.': 'Open a PDF without importing it: plico only remembers where it is.',
+  'Apri un PDF': 'Open a PDF', 'In sola lettura si aprono solo i PDF.': 'Only PDFs can be opened read-only.', 'Questo PDF non è salvato in plico': 'This PDF is not saved in plico',
+  'PDF che arrivano da fuori': 'PDFs coming from outside', 'Da Condividi, da Apri con o trascinati dentro': 'From Share, from Open with, or dragged in', 'Chiedi': 'Ask', 'Solo lettura': 'Read only',
   // 2.6: gomma, gesti, firme da PNG, fogli in fondo, editor del foglio
   'Segno intero': 'Whole mark', 'Solo dove passi': 'Only where you pass', 'Come cancella la gomma': 'How the eraser works', 'Grandezza della gomma': 'Eraser size',
   'Gomma piccola': 'Small eraser', 'Gomma media': 'Medium eraser', 'Gomma grande': 'Large eraser',
@@ -235,6 +244,7 @@ const DIZ = {
 // testi con parti variabili: [modello, sostituzione]. Le parti fra parentesi si traducono a loro volta se sono nel dizionario.
 const N = '(\\d+)', Q = '"(.+)"', X = '(.+)';
 const MODELLI_TESTO = [
+  [`^Scegli di nuovo ${Q}: plico non ne tiene una copia\\.$`, 'Choose "$1" again: plico doesn\'t keep a copy.'], [`^${X} - ${X} pag\\. - da scegliere di nuovo$`, '$1 - $2 p. - to be chosen again'],
   [`^${X} \\(1 pagina\\)$`, '$1 (1 page)'], [`^${X} \\(${N} pagine\\)$`, '$1 ($2 pages)'],
   [`^${Q} è protetto da password: non si può inserire\\.$`, '"$1" is password protected: it can\'t be inserted.'],
   [`^${Q} è protetto da password: non si può unire\\.$`, '"$1" is password protected: it can\'t be merged.'],

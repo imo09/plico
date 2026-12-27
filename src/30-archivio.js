@@ -1,6 +1,6 @@
 // Archivio sul dispositivo: IndexedDB, base dati "plico". Solo questo modulo tocca IndexedDB.
-const NOME = 'plico', VERSIONE = 1;
-const CHIAVI = { documenti: 'id', cartelle: 'id', segni: 'chiave', remoti: 'id' };   // gli altri archivi hanno la chiave fuori dal valore
+const NOME = 'plico', VERSIONE = 2;   // 2: archivio "esterni" (sola lettura)
+const CHIAVI = { documenti: 'id', cartelle: 'id', segni: 'chiave', remoti: 'id', esterni: 'id' };   // gli altri archivi hanno la chiave fuori dal valore
 let db = null;
 
 export function apri() {
@@ -9,7 +9,7 @@ export function apri() {
     const r = indexedDB.open(NOME, VERSIONE);
     r.onupgradeneeded = () => {
       const d = r.result;
-      for (const n of ['documenti', 'cartelle', 'remoti']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: CHIAVI[n] });
+      for (const n of ['documenti', 'cartelle', 'remoti', 'esterni']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: CHIAVI[n] });
       if (!d.objectStoreNames.contains('segni')) d.createObjectStore('segni', { keyPath: 'chiave' }).createIndex('doc', 'doc');
       for (const n of ['basi', 'miniature', 'impostazioni']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n);
     };
