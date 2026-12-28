@@ -737,12 +737,12 @@ body { font-variant-numeric: tabular-nums; }
 .ciclo { width: 26px; height: 26px; }
 .ciclo-bollo { fill: var(--testo-2); stroke: var(--carta); stroke-width: 1.6; }
 .ciclo-segno { stroke: var(--carta); stroke-width: 1.7; }
-[data-ciclo="ok"] .ciclo-bollo { fill: var(--ok); }
-[data-ciclo="errore"] .ciclo-bollo { fill: var(--no-testo); }
-[data-ciclo="attesa"] .ciclo-bollo { fill: var(--carta); stroke: var(--testo); r: 3.6px; }
+[data-ciclo="ok"] circle { fill: var(--ok); }
+[data-ciclo="errore"] circle { fill: var(--no-testo); }
+[data-ciclo="attesa"] circle { fill: var(--carta); stroke: var(--testo); r: 3.6px; }
 [data-ciclo="giro"] .ciclo-giro { transform-origin: 12px 12px; animation: ciclo 1.1s linear infinite; }
-@keyframes ciclo { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { [data-ciclo="giro"] .ciclo-giro { animation: none; } }
+@keyframes ciclo { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .ciclo-giro { animation: none !important; } }
 @media (max-width: 719.98px) { .testata .sincro { display: none; } }
 
 </style>
@@ -1082,7 +1082,7 @@ const DIZ = {
   'Dropbox': 'Dropbox', 'Dropbox non collegato': 'Dropbox not connected',
   'Sincronizzazione: Dropbox non collegato': 'Sync: Dropbox not connected', 'Sincronizzazione: senza rete': 'Sync: offline', 'Sincronizzazione: qualcosa non è andato': 'Sync: something went wrong', 'Sincronizzazione: modifiche in attesa': 'Sync: changes waiting',
   'Documenti allineati con Dropbox': 'Documents synced with Dropbox', 'Allineo con Dropbox': 'Syncing with Dropbox', 'Senza rete: i documenti si allineano quando torna.': 'Offline: documents sync when the network is back.',
-  'In attesa del Wi-Fi: con la rete mobile le modifiche restano in coda.': 'Waiting for Wi-Fi: on mobile data changes stay queued.', 'Dropbox non è ancora collegato: collegalo da qui.': 'Dropbox is not connected yet: connect it here.',
+  'In attesa del Wi-Fi': 'Waiting for Wi-Fi', 'Dropbox non è ancora collegato: collegalo da qui.': 'Dropbox is not connected yet: connect it here.',
   'I documenti vanno nella cartella che Dropbox riserva a plico: il resto del tuo Dropbox plico non lo vede. Ad app chiusa non si sincronizza nulla.': 'Documents go into the folder Dropbox reserves for plico: plico can\'t see the rest of your Dropbox. Nothing syncs while the app is closed.',
   'Solo con Wi-Fi': 'Wi-Fi only', 'Con la rete mobile le modifiche restano in coda': 'On mobile data, changes wait in the queue',
   'I documenti restano su questo dispositivo e su Dropbox.': 'Documents stay on this device and on Dropbox.', 'Il collegamento con Dropbox non è andato a buon fine.': 'The Dropbox connection failed.',
@@ -6699,7 +6699,7 @@ function diEsito() {
   if (!chi) return;
   if (Y.fase === 'ok') avviso('Documenti allineati con Dropbox');
   else if (Y.fase === 'errore') avviso(testoStato() || Y.errore, { durata: 6000 });
-  else if (chi === 'tocco') avviso(Y.fase === 'senzaRete' ? 'Senza rete: i documenti si allineano quando torna.' : 'In attesa del Wi-Fi: con la rete mobile le modifiche restano in coda.', { durata: 5000 });
+  else if (chi === 'tocco') avviso(Y.fase === 'senzaRete' ? 'Senza rete: i documenti si allineano quando torna.' : 'In attesa del Wi-Fi', { durata: 5000 });
 }
 function chiediGiro() {
   Y.chiesto = 'tocco';

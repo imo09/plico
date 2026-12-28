@@ -219,7 +219,7 @@ const DIZ = {
   'Dropbox': 'Dropbox', 'Dropbox non collegato': 'Dropbox not connected',
   'Sincronizzazione: Dropbox non collegato': 'Sync: Dropbox not connected', 'Sincronizzazione: senza rete': 'Sync: offline', 'Sincronizzazione: qualcosa non è andato': 'Sync: something went wrong', 'Sincronizzazione: modifiche in attesa': 'Sync: changes waiting',
   'Documenti allineati con Dropbox': 'Documents synced with Dropbox', 'Allineo con Dropbox': 'Syncing with Dropbox', 'Senza rete: i documenti si allineano quando torna.': 'Offline: documents sync when the network is back.',
-  'In attesa del Wi-Fi: con la rete mobile le modifiche restano in coda.': 'Waiting for Wi-Fi: on mobile data changes stay queued.', 'Dropbox non è ancora collegato: collegalo da qui.': 'Dropbox is not connected yet: connect it here.',
+  'In attesa del Wi-Fi': 'Waiting for Wi-Fi', 'Dropbox non è ancora collegato: collegalo da qui.': 'Dropbox is not connected yet: connect it here.',
   'I documenti vanno nella cartella che Dropbox riserva a plico: il resto del tuo Dropbox plico non lo vede. Ad app chiusa non si sincronizza nulla.': 'Documents go into the folder Dropbox reserves for plico: plico can\'t see the rest of your Dropbox. Nothing syncs while the app is closed.',
   'Solo con Wi-Fi': 'Wi-Fi only', 'Con la rete mobile le modifiche restano in coda': 'On mobile data, changes wait in the queue',
   'I documenti restano su questo dispositivo e su Dropbox.': 'Documents stay on this device and on Dropbox.', 'Il collegamento con Dropbox non è andato a buon fine.': 'The Dropbox connection failed.',
