@@ -39,7 +39,7 @@ function diEsito() {
   if (!chi) return;
   if (Y.fase === 'ok') avviso('Documenti allineati con Dropbox');
   else if (Y.fase === 'errore') avviso(testoStato() || Y.errore, { durata: 6000 });
-  else if (chi === 'tocco') avviso(Y.fase === 'senzaRete' ? 'Senza rete: i documenti si allineano quando torna.' : 'In attesa del Wi-Fi: con la rete mobile le modifiche restano in coda.', { durata: 5000 });
+  else if (chi === 'tocco') avviso(Y.fase === 'senzaRete' ? 'Senza rete: i documenti si allineano quando torna.' : 'In attesa del Wi-Fi', { durata: 5000 });
 }
 function chiediGiro() {
   Y.chiesto = 'tocco';
