@@ -1,16 +1,16 @@
 // Sincronizzazione con Dropbox (sezione L): giro, unione, stato. Si accende solo con la chiave dell'app.
 import { el, emetti, ascolta, rimanda, oraBreve, nomePulito, sha16, data, id as nuovoId, INGLESE } from './20-base.js';
-import { avviso, conferma, interruttore, foglio } from './25-interfaccia.js';
+import { avviso, vai, conferma, interruttore, foglio } from './25-interfaccia.js';
 import { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta } from './30-archivio.js';
 import { impacchetta, spacchetta, pulito } from './36-segni.js';
 import { unisciSchede, unisciRecord, unisciSegni, pubblica, pubblicaCartella } from './37-unione.js';
 import { scomponiBlob, fileDi, apriDocumento, miniatura } from './40-pdf.js';
 import { L, ridisegna, dimenticaMiniatura, impostaL } from './50-libreria.js';
 import { D } from './60-documento.js';
-import { sezioniExtra, ridisegnaImpostazioni } from './70-impostazioni.js';
+import { sezioniExtra, ridisegnaImpostazioni, mostraImpostazioni } from './70-impostazioni.js';
 import { dropboxAcceso, collega, completaCollegamento, configurazione, elenca, scarica, carica, elimina, sposta, scollega, ErroreDropbox } from './78-dropbox.js';
 
-const Y = { fase: 'spento', errore: null, ultimo: 0, inCorso: null, ancora: false, password: new Map(), conf: null };
+const Y = { chiesto: '', fase: 'spento', errore: null, ultimo: 0, inCorso: null, ancora: false, password: new Map(), conf: null };
 const tipoRete = () => navigator.connection?.type || '';
 const reteNota = () => !!navigator.connection && 'type' in navigator.connection;
 const percorsoPdf = s => '/Documenti/' + nomePulito(s.nome) + ' - ' + s.id + '.pdf';
@@ -26,9 +26,29 @@ function testoStato() {
   if (Y.fase === 'ok' && Y.ultimo) return 'Sincronizzato alle ' + oraBreve(Y.ultimo);
   return 'In attesa';
 }
+// l'icona in alto e la riga nel pannello: stessa fonte
+function annuncia() {
+  const c = !!Y.conf?.tokenRinnovo;
+  const ciclo = !c ? (Y.fase === 'errore' ? 'errore' : 'spenta') : { inCorso: 'giro', senzaRete: 'rete', errore: 'errore' }[Y.fase] || (Y.fase === 'ok' && !programma.inAttesa() ? 'ok' : 'attesa');
+  const frase = !c ? 'Sincronizzazione: Dropbox non collegato' : { giro: 'Sincronizzazione in corso', rete: 'Sincronizzazione: senza rete', errore: 'Sincronizzazione: qualcosa non è andato', attesa: 'Sincronizzazione: modifiche in attesa' }[ciclo] || testoStato();
+  emetti('sync:stato', { visibile: c, testo: testoStato(), errore: Y.fase === 'errore', ciclo, frase });
+}
+// chi ha chiesto il giro sa com'è andata: sempre se è stato un tocco, una volta sola se è il primo dopo l'apertura
+function diEsito() {
+  const chi = Y.chiesto; Y.chiesto = '';
+  if (!chi) return;
+  if (Y.fase === 'ok') avviso('Documenti allineati con Dropbox');
+  else if (Y.fase === 'errore') avviso(testoStato() || Y.errore, { durata: 6000 });
+  else if (chi === 'tocco') avviso(Y.fase === 'senzaRete' ? 'Senza rete: i documenti si allineano quando torna.' : 'In attesa del Wi-Fi: con la rete mobile le modifiche restano in coda.', { durata: 5000 });
+}
+function chiediGiro() {
+  Y.chiesto = 'tocco';
+  if (navigator.onLine) avviso('Allineo con Dropbox', { durata: 60000 });
+  return giro();
+}
 function stato(fase, errore = null) {
   Y.fase = fase; Y.errore = errore;
-  emetti('sync:stato', { visibile: !!Y.conf?.tokenRinnovo, testo: testoStato(), errore: fase === 'errore' });
+  annuncia();
   ridisegnaImpostazioni();
 }
 
@@ -37,7 +57,7 @@ export const programma = rimanda(() => giro(), 30000);
 export function giro() {
   if (!dropboxAcceso() || !Y.conf?.tokenRinnovo) return Promise.resolve();
   if (Y.inCorso) { Y.ancora = true; return Y.inCorso; }
-  Y.inCorso = (async () => { do { Y.ancora = false; await unGiro(); } while (Y.ancora); })().finally(() => { Y.inCorso = null; });
+  Y.inCorso = (async () => { do { Y.ancora = false; await unGiro(); } while (Y.ancora); })().finally(() => { Y.inCorso = null; diEsito(); });
   return Y.inCorso;
 }
 async function unGiro() {
@@ -190,16 +210,15 @@ async function copiaLocale(s, base, impronta) {
 
 // ---------- sezione nelle Impostazioni (punto 163f) ----------
 sezioniExtra.push(() => {
-  if (!dropboxAcceso()) return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox in arrivo', righe: () => [
-    el('div.riga-imp.paragrafo', null, el('span.testi', null, el('span', { testo: 'Dropbox' }), el('small', { testo: 'La sincronizzazione con Dropbox è pronta e si attiva con un prossimo aggiornamento, quando l\'app sarà collegata al suo account Dropbox. Intanto usa Esporta tutto e Importa una copia.' })))] };
+  if (!dropboxAcceso()) return null;
   const c = Y.conf;
   if (!c?.tokenRinnovo) return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox non collegato', righe: () => [
-    el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Collega Dropbox' }), el('small', { testo: 'I documenti vanno nella cartella Applicazioni/plico del tuo Dropbox. Ad app chiusa non si sincronizza nulla.' })),
+    el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Collega Dropbox' }), el('small', { testo: 'I documenti vanno nella cartella che Dropbox riserva a plico: il resto del tuo Dropbox plico non lo vede. Ad app chiusa non si sincronizza nulla.' })),
       el('button.btn.piccolo.primario', { type: 'button', testo: 'Collega', onclick: () => collega() }))] };
   return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox - ' + testoStato(), righe: () => [
     el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Dropbox' }), el('small', { testo: c.nome || c.email || 'Account collegato' }))),
     el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Stato' }), el('small', { testo: testoStato() })),
-      el('button.btn.piccolo', { type: 'button', testo: Y.fase === 'errore' ? 'Riprova' : 'Sincronizza ora', onclick: () => { programma.subito() || giro(); } })),
+      el('button.btn.piccolo', { type: 'button', testo: Y.fase === 'errore' ? 'Riprova' : 'Sincronizza ora', onclick: () => chiediGiro() })),
     reteNota() ? el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Solo con Wi-Fi' }), el('small', { testo: 'Con la rete mobile le modifiche restano in coda' })),
       interruttore(!!L.imp.soloWifi, 'Solo con Wi-Fi', v => impostaL('soloWifi', v).then(() => { if (!v) giro(); }))) : null,
     el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Scollega' }), el('small', { testo: 'I documenti restano su questo dispositivo e su Dropbox.' })),
@@ -213,14 +232,23 @@ sezioniExtra.push(() => {
 // ---------- avvio ----------
 export async function avviaSync() {
   if (!dropboxAcceso()) return;
+  ascolta('sync:tocco', () => {
+    if (Y.conf?.tokenRinnovo) { chiediGiro(); return; }
+    if (location.hash !== '#impostazioni') vai('#impostazioni');
+    setTimeout(() => mostraImpostazioni('sync'), 250);
+    avviso('Dropbox non è ancora collegato: collegalo da qui.', { durata: 5000 });
+  });
+  let tornato = false;
   try {
     const fatto = await completaCollegamento();
+    tornato = !!fatto;
     if (fatto) avviso('Dropbox collegato' + (fatto.nome ? ': ' + fatto.nome : ''));
   } catch (e) { avviso(e.message || 'Il collegamento con Dropbox non è andato a buon fine.', { durata: 6000 }); }
   Y.conf = await configurazione(); L.imp.dropbox = Y.conf;
   if (!Y.conf?.tokenRinnovo) { stato('spento'); return; }
   stato('attesa');
-  giro();
+  Y.chiesto = 'apertura';
+  if (tornato) setTimeout(giro, 1500); else giro();   // prima si legge "Dropbox collegato", poi l'esito
   ascolta('libreria:cambiata', () => { if (Y.conf?.tokenRinnovo) { programma(); if (Y.fase !== 'inCorso') stato('attesa'); } });
   ascolta('documento:chiuso', ({ id, password }) => { if (password) Y.password.set(id, password); programma.subito() || giro(); });
   addEventListener('online', () => giro());

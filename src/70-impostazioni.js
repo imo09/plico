@@ -1,6 +1,6 @@
 // Impostazioni, Guida, copia di sicurezza (Esporta tutto, Importa una copia), promemoria.
 import { $, el, data, peso, numero, nomePulito, dataFile, scarica, stretta, emetti, ascolta, sha16, LINGUA } from './20-base.js';
-import { icona, bottoneIcona, foglio, avviso, conferma, scegli, interruttore, segmenti, indietro, vai } from './25-interfaccia.js';
+import { icona, bottoneIcona, bottoneCiclo, foglio, avviso, conferma, scegli, interruttore, segmenti, indietro, vai } from './25-interfaccia.js';
 import { leggi, tutti, insieme, segniDi, togliSegniDi, spazio, protetto, proteggi } from './30-archivio.js';
 import { pulito } from './36-segni.js';
 import { unisciSchede, unisciRecord, unisciSegni, pubblica, pubblicaCartella } from './37-unione.js';
@@ -33,7 +33,7 @@ export const DOMANDE = [
   ['Se cancello il file originale, sparisce anche da plico?', 'No. La copia di plico è indipendente: puoi cancellare, spostare o rinominare l\'originale senza conseguenze. Vale anche al contrario: eliminare un documento in plico non tocca l\'originale.'],
   ['Dove trovo i documenti con i miei segni?', 'Non si vedono nell\'Archivio del telefono. Usa Condividi o Salva una copia: ottieni un PDF con i segni, che si apre con qualsiasi lettore, anche per stampare.'],
   ['Che cosa succede a ePub, fumetti e immagini?', 'plico li trasforma in PDF al momento dell\'importazione: i libri con impaginazione da lettura, le immagini e i fumetti una pagina per immagine. Da lì in poi li leggi e ci scrivi come su un PDF. I fumetti CBR, che sono archivi RAR, vanno prima convertiti in CBZ.'],
-  ['Si sincronizza fra più dispositivi?', 'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.'],
+  ['Si sincronizza fra più dispositivi?', 'Sì, con Dropbox. Tocca le due frecce in alto a destra, o apri Sincronizzazione nelle Impostazioni, e collega il tuo Dropbox su ogni dispositivo. Poi plico si allinea da solo. Le frecce dicono lo stato: spunta se tutto è allineato, anello se ci sono modifiche in attesa, trattino senza rete, punto esclamativo se qualcosa non va. Un tocco sincronizza subito.'],
   ['Come cambio la lingua?', 'Nelle Impostazioni, sezione Aspetto: Lingua. Puoi scegliere italiano, inglese o la lingua del dispositivo. L\'app si riapre nella lingua scelta.']
 ];
 const LICENZE = 'pdf.js 6.4.299, Mozilla: licenza Apache 2.0, con i font standard Foxit e Liberation e le rispettive licenze.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: licenza MIT.\n\nSpace Grotesk, Space Mono e Poppins: SIL Open Font License 1.1.\n\nIl testo completo delle licenze è nel file LICENZE.txt del sito e in lib/pdfjs/LICENSE.';
@@ -213,7 +213,7 @@ export async function mostraImpostazioni(sezione) {
   colonna.append(el('p.firma-app', null, 'plico ' + VERSIONE + ' - by ', el('b', { testo: 'nautargo' })));
   const corpo = el('div.corpo', null, colonna);
   const vecchio = radice?.isConnected ? radice.querySelector('.corpo')?.scrollTop : 0;
-  radice = el('div.impostazioni', null, el('header.testa-doc', null, bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), el('h1', { testo: 'Impostazioni' })), corpo);
+  radice = el('div.impostazioni', null, el('header.testa-doc', null, bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), el('h1', { testo: 'Impostazioni' }), bottoneCiclo()), corpo);
   $('#app').replaceChildren(radice);
   corpo.scrollTop = vecchio || 0;
   if (sezione && sezione !== 'scrittura') radice.querySelector('#sezione-' + sezione)?.scrollIntoView({ block: 'start' });

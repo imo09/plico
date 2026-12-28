@@ -1,6 +1,6 @@
 // Documento: visore pdf.js, Lettura, barra in alto, pagina, ricerca nel testo, menu del documento.
 import { $, el, emetti, ascolta, limita, stretta, rimanda, numero } from './20-base.js';
-import { icona, bottoneIcona, menu, avviso, chiedi, striscia, indietro, vai, chiudiUltimo, livelliAperti, apriLivello } from './25-interfaccia.js';
+import { icona, bottoneCiclo, bottoneIcona, menu, avviso, chiedi, striscia, indietro, vai, chiudiUltimo, livelliAperti, apriLivello } from './25-interfaccia.js';
 import { leggi, scrivi, segniDi, imposta } from './30-archivio.js';
 import { carica, apriDocumento, miniatura } from './40-pdf.js';
 import { E, togliEsterno } from './48-esterni.js';
@@ -357,7 +357,7 @@ export async function apri(idd, { ricarica = false, pagina } = {}) {
     est ? el('span.pillola-sola', { title: 'Questo PDF non è salvato in plico' }, icona('occhio'), el('span', { testo: 'Sola lettura' })) : null,
     est ? el('button.btn.primario.piccolo.aggiungi-libreria', { type: 'button', title: 'Aggiungi alla libreria', onclick: aggiungiEsterno }, icona('importa'), el('span', { testo: 'Aggiungi alla libreria' })) : null,
     el('button.indicatore', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false' }),
-    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), est ? null : bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
+    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), est ? null : bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), bottoneCiclo(), puntini);
   const esciIntero = el('button.esci-intero', { type: 'button', 'aria-label': 'Esci dallo schermo intero', title: 'Esci dallo schermo intero (Esc)', hidden: true, onclick: () => schermoIntero(false) }, icona('finestra'));
   const indicatoreIntero = el('button.indicatore-intero', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false', hidden: true });
   zona.append(esciIntero, indicatoreIntero);
