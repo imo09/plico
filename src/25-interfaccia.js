@@ -1,5 +1,5 @@
 // Componenti: icone, livelli (tasto Indietro), foglio dal basso, menu, avviso, conferma, domande.
-import { el, $, stretta, emetti } from './20-base.js';
+import { el, $, stretta, emetti, ascolta } from './20-base.js';
 
 const ICONE = {
   documenti: 'M6.5 3.5h7l4 4v13h-11z M13.5 3.5v4h4 M9 12h6 M9 15.5h6',
@@ -123,6 +123,23 @@ export function marchio(px = 28) {   // 2.7: l'evidenziatore inclinato, al centr
 export function bottoneIcona(nome, etichetta, azione, classe = 'bi') {
   return el('button.' + classe, { type: 'button', 'aria-label': etichetta, title: etichetta, onclick: azione }, icona(nome));
 }
+
+// ---------- icona della sincronizzazione (2.8): due frecce in cerchio e un bollo con il segno dello stato, mai solo il colore ----------
+// spenta (+), giro (gira, tre punti), ok (spunta), attesa (anello vuoto), rete (trattino), errore (punto esclamativo). Sta in alto a destra
+// in ogni schermata e si aggiorna da sola con 'sync:stato'; un tocco manda 'sync:tocco' (80-sync.js). Senza chiave Dropbox non compare.
+const SEGNI_CICLO = { spenta: 'M18.5 16.3v4.4M16.3 18.5h4.4', giro: 'M16.4 18.5v.01M18.5 18.5v.01M20.6 18.5v.01', ok: 'M16.4 18.7l1.5 1.5l2.7-3.2', attesa: '', rete: 'M16.4 18.5h4.2', errore: 'M18.5 15.9v3M18.5 21v.01' };
+let ciclo = null;
+function vestiCiclo(b) {
+  b.hidden = !ciclo;
+  if (!ciclo) return;
+  if (b.firstElementChild?.dataset.ciclo !== ciclo.stato) b.innerHTML = `<svg class="ic ciclo" viewBox="0 0 24 24" aria-hidden="true" data-ciclo="${ciclo.stato}"><path class="ciclo-giro" d="M4.5 9.3A8 8 0 0 1 18.9 8M19 3.8V8h-4.2M19.5 14.7A8 8 0 0 1 5.1 16M5 20.2V16h4.2"/><circle class="ciclo-bollo" cx="18.5" cy="18.5" r="5.2"/><path class="ciclo-segno" d="${SEGNI_CICLO[ciclo.stato]}"/></svg>`;
+  b.setAttribute('aria-label', ciclo.frase); b.title = ciclo.frase;
+}
+export function bottoneCiclo() {
+  const b = el('button.bi.sincro', { type: 'button', onclick: () => emetti('sync:tocco') });
+  vestiCiclo(b); return b;
+}
+ascolta('sync:stato', s => { ciclo = s.ciclo ? { stato: s.ciclo, frase: s.frase } : null; document.querySelectorAll('.bi.sincro').forEach(vestiCiclo); });
 
 // ---------- livelli: il tasto Indietro chiude un livello alla volta (regola 66) ----------
 // 2.3: una sola voce in più nella cronologia ("guardia") finché c'è almeno un livello aperto. Chiudere un livello dal codice

@@ -1,6 +1,6 @@
 // Libreria: viste, cartelle, importazione, menu del documento, Cestino, ricerca, ordinamento.
 import { $, el, id as nuovoId, data, peso, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, stretta, scarica, sha16, PESO_MASSIMO, GIORNO, dataFile, INGLESE, MESI } from './20-base.js';
-import { icona, marchio, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga, apriLivello, ICONE_CARTELLA, segmenti } from './25-interfaccia.js';
+import { icona, marchio, bottoneCiclo, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga, apriLivello, ICONE_CARTELLA, segmenti } from './25-interfaccia.js';
 import { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta, tutteImpostazioni } from './30-archivio.js';
 import { potaLapidi } from './37-unione.js';
 import { apriDocumento, miniatura, scomponiBlob, fileDi } from './40-pdf.js';
@@ -830,7 +830,7 @@ function barraGiu() {
 function testaStretta(cerca) {
   return el('header.testa-stretta', null, marchio(28), el('span.nome-app', { testo: 'plico' }),
     bottoneIcona('lente', 'Cerca un documento', () => { cerca.classList.toggle('aperta'); if (cerca.classList.contains('aperta')) cerca.querySelector('input').focus(); else { L.cerca = ''; mostraLibreria(); } }),
-    bottoneIcona('ingranaggio', 'Impostazioni', () => vai('#impostazioni')));
+    bottoneCiclo(), bottoneIcona('ingranaggio', 'Impostazioni', () => vai('#impostazioni')));
 }
 function promemoria() {
   const docs = vivi(); if (!docs.length || L.imp.dropbox?.tokenRinnovo) return null;
@@ -857,7 +857,7 @@ export function mostraLibreria() {
     const t = el('header.testata', null, el('div.testata-titolo', null, briciole || null, el('h1', { testo: titolo })), extra || null, cerca,
       el('button.btn.testo.importa', { type: 'button', onclick: () => scegliFile() }, icona('importa'), 'Importa'),
       bottoneIcona('seleziona', 'Seleziona', () => { L.modoSel = true; mostraLibreria(); }, 'bi entra-sel'),
-      bottoneIcona(vistaGriglia() ? 'elenco' : 'griglia', vistaGriglia() ? 'Mostra come elenco' : 'Mostra come griglia', async () => { await impostaL('vista', vistaGriglia() ? 'elenco' : 'griglia'); mostraLibreria(); }, 'bi cambia-vista'));
+      bottoneIcona(vistaGriglia() ? 'elenco' : 'griglia', vistaGriglia() ? 'Mostra come elenco' : 'Mostra come griglia', async () => { await impostaL('vista', vistaGriglia() ? 'elenco' : 'griglia'); mostraLibreria(); }, 'bi cambia-vista'), bottoneCiclo());
     return t;
   }
   function rigaOrdine(nota) {

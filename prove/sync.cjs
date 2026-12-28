@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => {
 });
 
 // ---------- Dropbox finto ----------
-const file = new Map(), sessioni = new Map(); let giri = 0, rev = 1, chiamate = [];
+const file = new Map(), sessioni = new Map(); let guasto = false, giri = 0, rev = 1, chiamate = [];
 const meta = (k) => { const f = file.get(k); return { '.tag': 'file', name: f.display.split('/').pop(), path_lower: k, path_display: f.display, rev: f.rev, size: f.dati.length }; };
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Expose-Headers': 'Dropbox-API-Result' };
 function salva(arg, dati) {
@@ -31,6 +31,7 @@ async function dropbox(route) {
   const corpo = () => q.postDataBuffer() || Buffer.alloc(0);
   const rotta = u.pathname; chiamate.push(rotta);
   if (rotta === '/oauth2/token') return j({ access_token: 'tok', expires_in: 14400, refresh_token: 'rinnovo', account_id: 'acc' });
+  if (guasto) return j({ error_summary: 'guasto' }, 500);
   if (rotta === '/2/users/get_current_account') return j({ name: { display_name: 'Prova' }, email: 'prova@esempio.it' });
   if (rotta === '/2/auth/token/revoke') return j(null);
   if (rotta === '/2/files/list_folder') { giri++; return j({ entries: [...file.keys()].map(meta), cursor: 'c', has_more: false }); }
@@ -161,6 +162,35 @@ function pdfGrande(mb) {   // un PDF valido di circa "mb" MB: un flusso di comme
     vero(![...file.keys()].some(x => x.startsWith('/documenti/grande - ')), 'ancora su Dropbox');
     await sincronizza(A.p);
     vero(!(await conta(A.p)).docs.includes('grande'), 'ancora su A');
+  });
+  const ciclo = p => p.evaluate(() => { const b = [...document.querySelectorAll('.bi.sincro')].find(x => x.offsetWidth); if (!b) return null; const r = b.getBoundingClientRect(); return { stato: b.firstElementChild.dataset.ciclo, nome: b.getAttribute('aria-label'), destra: r.left > innerWidth / 2 && r.right <= innerWidth && r.top < 120, largo: document.documentElement.scrollWidth <= innerWidth }; });
+  const detto = (p, t) => p.waitForFunction(t => (document.querySelector('.avviso')?.textContent || '').includes(t), t, { timeout: 12000 });
+  await prova('icona in alto a destra: in libreria, nel documento e nelle Impostazioni, a 320 e 1333; un tocco sincronizza e lo dice', async () => {
+    for (const [w, h] of [[320, 640], [1333, 800]]) {
+      await A.p.setViewportSize({ width: w, height: h });
+      for (const h of ['#libreria', '#doc-' + idProva, '#impostazioni']) {
+        await A.p.goto(URL0 + h); await A.p.waitForTimeout(700);
+        const c = await ciclo(A.p); vero(c && c.destra && c.largo && ['ok', 'giro', 'attesa'].includes(c.stato), w + ' ' + h + ' ' + JSON.stringify(c));
+        if (process.env.IMMAGINI) await A.p.screenshot({ path: path.join(process.env.IMMAGINI, 'plico-' + w + '-' + h.slice(1, 4) + '.png') });
+      }
+    }
+    await A.p.goto(URL0 + '#libreria'); await A.p.waitForTimeout(400);
+    const prima = giri; await A.p.locator('.bi.sincro:visible').click(); await detto(A.p, 'Documenti allineati con Dropbox');
+    vero(giri > prima && (await ciclo(A.p)).stato === 'ok', 'nessun giro');
+  });
+  await prova('icona: alla riapertura si allinea e lo dice; senza rete lo dice; errore del server lo dice', async () => {
+    await A.p.reload(); await detto(A.p, 'Documenti allineati con Dropbox');
+    await A.c.setOffline(true); await A.p.waitForTimeout(200); vero((await ciclo(A.p)).stato === 'rete', 'non dice senza rete');
+    await A.p.locator('.bi.sincro:visible').click(); await detto(A.p, 'Senza rete');
+    await A.c.setOffline(false); await A.p.waitForFunction(() => document.querySelector('.ciclo').dataset.ciclo === 'ok');
+    guasto = true; await A.p.locator('.bi.sincro:visible').click(); await detto(A.p, 'Errore'); vero((await ciclo(A.p)).stato === 'errore', 'non dice errore'); guasto = false;
+    A.p.errori = A.p.errori.filter(e => !/status of 500|ERR_INTERNET/.test(e));
+  });
+  await prova('non collegato: l\'icona porta alla sezione Sincronizzazione', async () => {
+    const C = await dispositivo(browser, 'C'); await C.p.setViewportSize({ width: 390, height: 844 }); await C.p.goto(URL0); await C.p.waitForTimeout(600);
+    vero((await ciclo(C.p)).stato === 'spenta', 'stato'); await C.p.locator('.bi.sincro:visible').click(); await detto(C.p, 'non è ancora collegato');
+    await C.p.getByRole('button', { name: 'Collega', exact: true }).waitFor(); if (process.env.IMMAGINI) await C.p.screenshot({ path: path.join(process.env.IMMAGINI, 'plico-collega.png') });
+    vero(!C.p.errori.length, C.p.errori.join()); await C.c.close();
   });
   await prova('nessun errore nella pagina', async () => { vero(!A.p.errori.length && !B.p.errori.length, [...A.p.errori, ...B.p.errori].join(' / ')); });
   await browser.close(); server.close();

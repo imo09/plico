@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: https://api.dropboxapi.com https://content.dropboxapi.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>plico</title>
 <meta name="description" content="Leggi i PDF e scrivici sopra a mano">
 <meta name="theme-color" content="#F6F7FD" media="(prefers-color-scheme: light)">
@@ -733,6 +733,18 @@ body { font-variant-numeric: tabular-nums; }
 @media (max-width: 719.98px) { .testa-doc .pillola-sola span { display: none; } .testa-doc .pillola-sola { padding: 0 8px; } .testa-doc .aggiungi-libreria span { display: none; } .testa-doc .aggiungi-libreria { padding: 0; width: 44px; } }
 .vuoto h2, .foglio-titolo { letter-spacing: 0; }
 
+/* 2.8: icona della sincronizzazione */
+.ciclo { width: 26px; height: 26px; }
+.ciclo-bollo { fill: var(--testo-2); stroke: var(--carta); stroke-width: 1.6; }
+.ciclo-segno { stroke: var(--carta); stroke-width: 1.7; }
+[data-ciclo="ok"] .ciclo-bollo { fill: var(--ok); }
+[data-ciclo="errore"] .ciclo-bollo { fill: var(--no-testo); }
+[data-ciclo="attesa"] .ciclo-bollo { fill: var(--carta); stroke: var(--testo); r: 3.6px; }
+[data-ciclo="giro"] .ciclo-giro { transform-origin: 12px 12px; animation: ciclo 1.1s linear infinite; }
+@keyframes ciclo { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { [data-ciclo="giro"] .ciclo-giro { animation: none; } }
+@media (max-width: 719.98px) { .testata .sincro { display: none; } }
+
 </style>
 <script>
 /* tema e avvio prima del primo disegno, per non avere lampi */
@@ -746,7 +758,7 @@ body { font-variant-numeric: tabular-nums; }
 <div class="area-avvisi"></div>
 <div id="avvio" aria-hidden="true">
   <div class="avvio-gruppo"><span class="avvio-nome"><span class="avvio-banda"></span>plico</span><svg class="avvio-ev" viewBox="13 8 41 46"><g transform="translate(32 32) rotate(38)"><path class="ev-punta" d="M-4 23 4 20 5.5 13h-11z"/><rect class="ev-collo" x="-6.5" y="9" width="13" height="4.5"/><rect class="ev-corpo" x="-8" y="-23" width="16" height="32" rx="4"/><rect class="ev-fascia" x="-8" y="-3" width="16" height="5"/></g></svg></div>
-  <div class="piede-avvio"><small>by <b>nautargo</b></small><small class="versione-avvio">versione 2.7.0</small></div>
+  <div class="piede-avvio"><small>by <b>nautargo</b></small><small class="versione-avvio">versione 2.8.0</small></div>
 </div>
 <script>
 /* splash: 1,75 s, non blocca i tocchi; spenta nelle impostazioni, con meno movimento o ricaricando nella stessa sessione */
@@ -1029,7 +1041,7 @@ const DIZ = {
   'Che cosa succede a ePub, fumetti e immagini?': 'What happens to ePubs, comics and images?',
   'plico li trasforma in PDF al momento dell\'importazione: i libri con impaginazione da lettura, le immagini e i fumetti una pagina per immagine. Da lì in poi li leggi e ci scrivi come su un PDF. I fumetti CBR, che sono archivi RAR, vanno prima convertiti in CBZ.': 'plico turns them into PDFs when importing: books with a reading layout, images and comics one page per image. From then on you read and write on them as on a PDF. CBR comics, which are RAR archives, must be converted to CBZ first.',
   'Si sincronizza fra più dispositivi?': 'Does it sync between devices?',
-  'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.': 'Dropbox sync is ready and turns on as soon as the app is connected to its Dropbox account. Until then use Export all and Import a backup.',
+  'Sì, con Dropbox. Tocca le due frecce in alto a destra, o apri Sincronizzazione nelle Impostazioni, e collega il tuo Dropbox su ogni dispositivo. Poi plico si allinea da solo. Le frecce dicono lo stato: spunta se tutto è allineato, anello se ci sono modifiche in attesa, trattino senza rete, punto esclamativo se qualcosa non va. Un tocco sincronizza subito.': 'Yes, with Dropbox. Tap the two arrows at the top right, or open Sync in Settings, and connect your Dropbox on each device. Then plico syncs by itself. The arrows show the state: a tick when everything is synced, a ring when changes are waiting, a dash when offline, an exclamation mark when something is wrong. One tap syncs at once.',
   'Come cambio la lingua?': 'How do I change the language?',
   'Nelle Impostazioni, sezione Aspetto: Lingua. Puoi scegliere italiano, inglese o la lingua del dispositivo. L\'app si riapre nella lingua scelta.': 'In Settings, Appearance section: Language. You can choose Italian, English or the device language. The app reopens in the chosen language.',
   'pdf.js 6.4.299, Mozilla: licenza Apache 2.0, con i font standard Foxit e Liberation e le rispettive licenze.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: licenza MIT.\n\nSpace Grotesk, Space Mono e Poppins: SIL Open Font License 1.1.\n\nIl testo completo delle licenze è nel file LICENZE.txt del sito e in lib/pdfjs/LICENSE.': 'pdf.js 6.4.299, Mozilla: Apache 2.0 license, with the Foxit and Liberation standard fonts and their licenses.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: MIT license.\n\nSpace Grotesk, Space Mono and Poppins: SIL Open Font License 1.1.\n\nThe full text of the licenses is in the LICENZE.txt file on the site and in lib/pdfjs/LICENSE.',
@@ -1067,9 +1079,11 @@ const DIZ = {
   'Dropbox ha rifiutato la richiesta': 'Dropbox refused the request', 'Sincronizzazione in corso': 'Syncing', 'qualcosa non è andato': 'something went wrong',
   'Sincronizzazione': 'Sync', 'i file su Dropbox cambiano mentre plico li aggiorna. Riprova fra poco.': 'the files on Dropbox are changing while plico updates them. Try again shortly.',
   'Il documento è cambiato su un altro dispositivo: chiudilo e riaprilo per vederlo aggiornato.': 'The document changed on another device: close and reopen it to see it updated.',
-  'Dropbox in arrivo': 'Dropbox coming soon', 'Dropbox': 'Dropbox', 'Dropbox non collegato': 'Dropbox not connected',
-  'La sincronizzazione con Dropbox è pronta e si attiva con un prossimo aggiornamento, quando l\'app sarà collegata al suo account Dropbox. Intanto usa Esporta tutto e Importa una copia.': 'Dropbox sync is ready and will turn on with a future update, once the app is connected to its Dropbox account. In the meantime use Export all and Import a backup.',
-  'I documenti vanno nella cartella Applicazioni/plico del tuo Dropbox. Ad app chiusa non si sincronizza nulla.': 'Documents go into the Apps/plico folder of your Dropbox. Nothing syncs while the app is closed.',
+  'Dropbox': 'Dropbox', 'Dropbox non collegato': 'Dropbox not connected',
+  'Sincronizzazione: Dropbox non collegato': 'Sync: Dropbox not connected', 'Sincronizzazione: senza rete': 'Sync: offline', 'Sincronizzazione: qualcosa non è andato': 'Sync: something went wrong', 'Sincronizzazione: modifiche in attesa': 'Sync: changes waiting',
+  'Documenti allineati con Dropbox': 'Documents synced with Dropbox', 'Allineo con Dropbox': 'Syncing with Dropbox', 'Senza rete: i documenti si allineano quando torna.': 'Offline: documents sync when the network is back.',
+  'In attesa del Wi-Fi: con la rete mobile le modifiche restano in coda.': 'Waiting for Wi-Fi: on mobile data changes stay queued.', 'Dropbox non è ancora collegato: collegalo da qui.': 'Dropbox is not connected yet: connect it here.',
+  'I documenti vanno nella cartella che Dropbox riserva a plico: il resto del tuo Dropbox plico non lo vede. Ad app chiusa non si sincronizza nulla.': 'Documents go into the folder Dropbox reserves for plico: plico can\'t see the rest of your Dropbox. Nothing syncs while the app is closed.',
   'Solo con Wi-Fi': 'Wi-Fi only', 'Con la rete mobile le modifiche restano in coda': 'On mobile data, changes wait in the queue',
   'I documenti restano su questo dispositivo e su Dropbox.': 'Documents stay on this device and on Dropbox.', 'Il collegamento con Dropbox non è andato a buon fine.': 'The Dropbox connection failed.',
   'Qualcosa non è andato. Riprova.': 'Something went wrong. Try again.', 'Sincronizza ora': 'Sync now', 'In coda': 'Queued', 'Non sincronizzato': 'Not synced',
@@ -1203,7 +1217,7 @@ return { t };
 
 // ---- 25-interfaccia.js ----
 __m["25-interfaccia.js"] = await (async () => {
-const { el, $, stretta, emetti } = __m["20-base.js"];
+const { el, $, stretta, emetti, ascolta } = __m["20-base.js"];
 
 const ICONE = {
   documenti: 'M6.5 3.5h7l4 4v13h-11z M13.5 3.5v4h4 M9 12h6 M9 15.5h6',
@@ -1324,6 +1338,21 @@ function marchio(px = 28) {   // 2.7: l'evidenziatore inclinato, al centro di un
 function bottoneIcona(nome, etichetta, azione, classe = 'bi') {
   return el('button.' + classe, { type: 'button', 'aria-label': etichetta, title: etichetta, onclick: azione }, icona(nome));
 }
+
+// ---------- icona della sincronizzazione (2.8): due frecce in cerchio e un bollo con il segno dello stato, mai solo il colore ----------
+const SEGNI_CICLO = { spenta: 'M18.5 16.3v4.4M16.3 18.5h4.4', giro: 'M16.4 18.5v.01M18.5 18.5v.01M20.6 18.5v.01', ok: 'M16.4 18.7l1.5 1.5l2.7-3.2', attesa: '', rete: 'M16.4 18.5h4.2', errore: 'M18.5 15.9v3M18.5 21v.01' };
+let ciclo = null;
+function vestiCiclo(b) {
+  b.hidden = !ciclo;
+  if (!ciclo) return;
+  if (b.firstElementChild?.dataset.ciclo !== ciclo.stato) b.innerHTML = `<svg class="ic ciclo" viewBox="0 0 24 24" aria-hidden="true" data-ciclo="${ciclo.stato}"><path class="ciclo-giro" d="M4.5 9.3A8 8 0 0 1 18.9 8M19 3.8V8h-4.2M19.5 14.7A8 8 0 0 1 5.1 16M5 20.2V16h4.2"/><circle class="ciclo-bollo" cx="18.5" cy="18.5" r="5.2"/><path class="ciclo-segno" d="${SEGNI_CICLO[ciclo.stato]}"/></svg>`;
+  b.setAttribute('aria-label', ciclo.frase); b.title = ciclo.frase;
+}
+function bottoneCiclo() {
+  const b = el('button.bi.sincro', { type: 'button', onclick: () => emetti('sync:tocco') });
+  vestiCiclo(b); return b;
+}
+ascolta('sync:stato', s => { ciclo = s.ciclo ? { stato: s.ciclo, frase: s.frase } : null; document.querySelectorAll('.bi.sincro').forEach(vestiCiclo); });
 
 // ---------- livelli: il tasto Indietro chiude un livello alla volta (regola 66) ----------
 const pila = [];
@@ -1567,7 +1596,7 @@ async function indietro(predefinita = '#libreria') {
   else vai(predefinita, { sostituisci: true });
 }
 
-return { ICONE_CARTELLA, iconaColore, icona, marchio, bottoneIcona, apriLivello, livelliAperti, chiudiTuttiLivelli, ritiraTutto, quandoFermo, gestisciPop, chiudiUltimo, foglio, menu, avviso, striscia, conferma, chiedi, scegli, interruttore, segmenti, errorePerUtente, vai, scattoRecente, pressioneLunga, segnaRotta, indietro };
+return { ICONE_CARTELLA, iconaColore, icona, marchio, bottoneIcona, bottoneCiclo, apriLivello, livelliAperti, chiudiTuttiLivelli, ritiraTutto, quandoFermo, gestisciPop, chiudiUltimo, foglio, menu, avviso, striscia, conferma, chiedi, scegli, interruttore, segmenti, errorePerUtente, vai, scattoRecente, pressioneLunga, segnaRotta, indietro };
 })();
 
 // ---- 30-archivio.js ----
@@ -2999,7 +3028,7 @@ return { E, caricaEsterni, salvaEsterno, togliEsterno, preparaEsterno, fileEster
 // ---- 50-libreria.js ----
 __m["50-libreria.js"] = await (async () => {
 const { $, el, id: nuovoId, data, peso, senzaAccenti, nomePulito, nomeSenzaPdf, confronto, emetti, ascolta, stretta, scarica, sha16, PESO_MASSIMO, GIORNO, dataFile, INGLESE, MESI } = __m["20-base.js"];
-const { icona, marchio, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga, apriLivello, ICONE_CARTELLA, segmenti } = __m["25-interfaccia.js"];
+const { icona, marchio, bottoneCiclo, bottoneIcona, foglio, menu, avviso, conferma, chiedi, scegli, vai, pressioneLunga, apriLivello, ICONE_CARTELLA, segmenti } = __m["25-interfaccia.js"];
 const { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta, tutteImpostazioni } = __m["30-archivio.js"];
 const { potaLapidi } = __m["37-unione.js"];
 const { apriDocumento, miniatura, scomponiBlob, fileDi } = __m["40-pdf.js"];
@@ -3810,7 +3839,7 @@ function barraGiu() {
 function testaStretta(cerca) {
   return el('header.testa-stretta', null, marchio(28), el('span.nome-app', { testo: 'plico' }),
     bottoneIcona('lente', 'Cerca un documento', () => { cerca.classList.toggle('aperta'); if (cerca.classList.contains('aperta')) cerca.querySelector('input').focus(); else { L.cerca = ''; mostraLibreria(); } }),
-    bottoneIcona('ingranaggio', 'Impostazioni', () => vai('#impostazioni')));
+    bottoneCiclo(), bottoneIcona('ingranaggio', 'Impostazioni', () => vai('#impostazioni')));
 }
 function promemoria() {
   const docs = vivi(); if (!docs.length || L.imp.dropbox?.tokenRinnovo) return null;
@@ -3837,7 +3866,7 @@ function mostraLibreria() {
     const t = el('header.testata', null, el('div.testata-titolo', null, briciole || null, el('h1', { testo: titolo })), extra || null, cerca,
       el('button.btn.testo.importa', { type: 'button', onclick: () => scegliFile() }, icona('importa'), 'Importa'),
       bottoneIcona('seleziona', 'Seleziona', () => { L.modoSel = true; mostraLibreria(); }, 'bi entra-sel'),
-      bottoneIcona(vistaGriglia() ? 'elenco' : 'griglia', vistaGriglia() ? 'Mostra come elenco' : 'Mostra come griglia', async () => { await impostaL('vista', vistaGriglia() ? 'elenco' : 'griglia'); mostraLibreria(); }, 'bi cambia-vista'));
+      bottoneIcona(vistaGriglia() ? 'elenco' : 'griglia', vistaGriglia() ? 'Mostra come elenco' : 'Mostra come griglia', async () => { await impostaL('vista', vistaGriglia() ? 'elenco' : 'griglia'); mostraLibreria(); }, 'bi cambia-vista'), bottoneCiclo());
     return t;
   }
   function rigaOrdine(nota) {
@@ -4156,7 +4185,7 @@ return { modelliUtente, tuttiModelli, nomeDi, anteprima, editorFoglio, scegliSfo
 // ---- 60-documento.js ----
 __m["60-documento.js"] = await (async () => {
 const { $, el, emetti, ascolta, limita, stretta, rimanda, numero } = __m["20-base.js"];
-const { icona, bottoneIcona, menu, avviso, chiedi, striscia, indietro, vai, chiudiUltimo, livelliAperti, apriLivello } = __m["25-interfaccia.js"];
+const { icona, bottoneCiclo, bottoneIcona, menu, avviso, chiedi, striscia, indietro, vai, chiudiUltimo, livelliAperti, apriLivello } = __m["25-interfaccia.js"];
 const { leggi, scrivi, segniDi, imposta } = __m["30-archivio.js"];
 const { carica, apriDocumento, miniatura } = __m["40-pdf.js"];
 const { E, togliEsterno } = __m["48-esterni.js"];
@@ -4501,7 +4530,7 @@ async function apri(idd, { ricarica = false, pagina } = {}) {
     est ? el('span.pillola-sola', { title: 'Questo PDF non è salvato in plico' }, icona('occhio'), el('span', { testo: 'Sola lettura' })) : null,
     est ? el('button.btn.primario.piccolo.aggiungi-libreria', { type: 'button', title: 'Aggiungi alla libreria', onclick: aggiungiEsterno }, icona('importa'), el('span', { testo: 'Aggiungi alla libreria' })) : null,
     el('button.indicatore', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false' }),
-    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), est ? null : bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), puntini);
+    bottoneIcona('lente', 'Cerca nel testo (Ctrl+F)', cerca, 'bi solo-largo'), bottoneIcona('schermo', 'Schermo intero (F)', () => schermoIntero(true), 'bi solo-largo'), est ? null : bottoneIcona('condividi', 'Condividi il PDF con i segni', condividiAperto, 'bi solo-largo'), bottoneCiclo(), puntini);
   const esciIntero = el('button.esci-intero', { type: 'button', 'aria-label': 'Esci dallo schermo intero', title: 'Esci dallo schermo intero (Esc)', hidden: true, onclick: () => schermoIntero(false) }, icona('finestra'));
   const indicatoreIntero = el('button.indicatore-intero', { type: 'button', onclick: apriScorri, testo: '- / -', title: 'Scorri le pagine', 'aria-expanded': 'false', hidden: true });
   zona.append(esciIntero, indicatoreIntero);
@@ -6184,7 +6213,7 @@ return { sfondoProposto, aggiungiDopo, inserisciDocumenti, sceltaSfondo, inseris
 // ---- 70-impostazioni.js ----
 __m["70-impostazioni.js"] = await (async () => {
 const { $, el, data, peso, numero, nomePulito, dataFile, scarica, stretta, emetti, ascolta, sha16, LINGUA } = __m["20-base.js"];
-const { icona, bottoneIcona, foglio, avviso, conferma, scegli, interruttore, segmenti, indietro, vai } = __m["25-interfaccia.js"];
+const { icona, bottoneIcona, bottoneCiclo, foglio, avviso, conferma, scegli, interruttore, segmenti, indietro, vai } = __m["25-interfaccia.js"];
 const { leggi, tutti, insieme, segniDi, togliSegniDi, spazio, protetto, proteggi } = __m["30-archivio.js"];
 const { pulito } = __m["36-segni.js"];
 const { unisciSchede, unisciRecord, unisciSegni, pubblica, pubblicaCartella } = __m["37-unione.js"];
@@ -6196,7 +6225,7 @@ const { scegliSfondo, anteprima, nomeDi, modelliUtente, modificaModello, elimina
 const { D } = __m["60-documento.js"];
 const { firmeSalvate, salvaFirme } = __m["66-strumenti.js"];
 
-const VERSIONE = '2.7.0';
+const VERSIONE = '2.8.0';
 const sezioniExtra = [];   // 80-sync.js aggiunge qui la sezione Sincronizzazione
 
 const GUIDA = [
@@ -6216,7 +6245,7 @@ const DOMANDE = [
   ['Se cancello il file originale, sparisce anche da plico?', 'No. La copia di plico è indipendente: puoi cancellare, spostare o rinominare l\'originale senza conseguenze. Vale anche al contrario: eliminare un documento in plico non tocca l\'originale.'],
   ['Dove trovo i documenti con i miei segni?', 'Non si vedono nell\'Archivio del telefono. Usa Condividi o Salva una copia: ottieni un PDF con i segni, che si apre con qualsiasi lettore, anche per stampare.'],
   ['Che cosa succede a ePub, fumetti e immagini?', 'plico li trasforma in PDF al momento dell\'importazione: i libri con impaginazione da lettura, le immagini e i fumetti una pagina per immagine. Da lì in poi li leggi e ci scrivi come su un PDF. I fumetti CBR, che sono archivi RAR, vanno prima convertiti in CBZ.'],
-  ['Si sincronizza fra più dispositivi?', 'La sincronizzazione con Dropbox è pronta e si accende appena l\'app è collegata al suo account Dropbox. Fino ad allora usa Esporta tutto e Importa una copia.'],
+  ['Si sincronizza fra più dispositivi?', 'Sì, con Dropbox. Tocca le due frecce in alto a destra, o apri Sincronizzazione nelle Impostazioni, e collega il tuo Dropbox su ogni dispositivo. Poi plico si allinea da solo. Le frecce dicono lo stato: spunta se tutto è allineato, anello se ci sono modifiche in attesa, trattino senza rete, punto esclamativo se qualcosa non va. Un tocco sincronizza subito.'],
   ['Come cambio la lingua?', 'Nelle Impostazioni, sezione Aspetto: Lingua. Puoi scegliere italiano, inglese o la lingua del dispositivo. L\'app si riapre nella lingua scelta.']
 ];
 const LICENZE = 'pdf.js 6.4.299, Mozilla: licenza Apache 2.0, con i font standard Foxit e Liberation e le rispettive licenze.\n\nperfect-freehand 1.2.3, Stephen Ruiz Ltd: licenza MIT.\n\nSpace Grotesk, Space Mono e Poppins: SIL Open Font License 1.1.\n\nIl testo completo delle licenze è nel file LICENZE.txt del sito e in lib/pdfjs/LICENSE.';
@@ -6394,7 +6423,7 @@ async function mostraImpostazioni(sezione) {
   colonna.append(el('p.firma-app', null, 'plico ' + VERSIONE + ' - by ', el('b', { testo: 'nautargo' })));
   const corpo = el('div.corpo', null, colonna);
   const vecchio = radice?.isConnected ? radice.querySelector('.corpo')?.scrollTop : 0;
-  radice = el('div.impostazioni', null, el('header.testa-doc', null, bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), el('h1', { testo: 'Impostazioni' })), corpo);
+  radice = el('div.impostazioni', null, el('header.testa-doc', null, bottoneIcona('indietro', 'Torna alla libreria', () => indietro()), el('h1', { testo: 'Impostazioni' }), bottoneCiclo()), corpo);
   $('#app').replaceChildren(radice);
   corpo.scrollTop = vecchio || 0;
   if (sezione && sezione !== 'scrittura') radice.querySelector('#sezione-' + sezione)?.scrollIntoView({ block: 'start' });
@@ -6504,7 +6533,7 @@ __m["78-dropbox.js"] = await (async () => {
 const { attendi } = __m["20-base.js"];
 const { impostazione, imposta } = __m["30-archivio.js"];
 
-const CHIAVE = '';
+const CHIAVE = 'y9zn2j7vpnmlwlu';
 const dropboxAcceso = () => !!CHIAVE && !CHIAVE.includes('{');
 const API = 'https://api.dropboxapi.com', CONTENUTI = 'https://content.dropboxapi.com';
 const PEZZO = 8 * 1048576;
@@ -6633,17 +6662,17 @@ return { CHIAVE, dropboxAcceso, ErroreDropbox, argomento, collega, completaColle
 // ---- 80-sync.js ----
 __m["80-sync.js"] = await (async () => {
 const { el, emetti, ascolta, rimanda, oraBreve, nomePulito, sha16, data, id: nuovoId, INGLESE } = __m["20-base.js"];
-const { avviso, conferma, interruttore, foglio } = __m["25-interfaccia.js"];
+const { avviso, vai, conferma, interruttore, foglio } = __m["25-interfaccia.js"];
 const { leggi, tutti, scrivi, insieme, segniDi, togliSegniDi, impostazione, imposta } = __m["30-archivio.js"];
 const { impacchetta, spacchetta, pulito } = __m["36-segni.js"];
 const { unisciSchede, unisciRecord, unisciSegni, pubblica, pubblicaCartella } = __m["37-unione.js"];
 const { scomponiBlob, fileDi, apriDocumento, miniatura } = __m["40-pdf.js"];
 const { L, ridisegna, dimenticaMiniatura, impostaL } = __m["50-libreria.js"];
 const { D } = __m["60-documento.js"];
-const { sezioniExtra, ridisegnaImpostazioni } = __m["70-impostazioni.js"];
+const { sezioniExtra, ridisegnaImpostazioni, mostraImpostazioni } = __m["70-impostazioni.js"];
 const { dropboxAcceso, collega, completaCollegamento, configurazione, elenca, scarica, carica, elimina, sposta, scollega, ErroreDropbox } = __m["78-dropbox.js"];
 
-const Y = { fase: 'spento', errore: null, ultimo: 0, inCorso: null, ancora: false, password: new Map(), conf: null };
+const Y = { chiesto: '', fase: 'spento', errore: null, ultimo: 0, inCorso: null, ancora: false, password: new Map(), conf: null };
 const tipoRete = () => navigator.connection?.type || '';
 const reteNota = () => !!navigator.connection && 'type' in navigator.connection;
 const percorsoPdf = s => '/Documenti/' + nomePulito(s.nome) + ' - ' + s.id + '.pdf';
@@ -6659,9 +6688,27 @@ function testoStato() {
   if (Y.fase === 'ok' && Y.ultimo) return 'Sincronizzato alle ' + oraBreve(Y.ultimo);
   return 'In attesa';
 }
+function annuncia() {
+  const c = !!Y.conf?.tokenRinnovo;
+  const ciclo = !c ? (Y.fase === 'errore' ? 'errore' : 'spenta') : { inCorso: 'giro', senzaRete: 'rete', errore: 'errore' }[Y.fase] || (Y.fase === 'ok' && !programma.inAttesa() ? 'ok' : 'attesa');
+  const frase = !c ? 'Sincronizzazione: Dropbox non collegato' : { giro: 'Sincronizzazione in corso', rete: 'Sincronizzazione: senza rete', errore: 'Sincronizzazione: qualcosa non è andato', attesa: 'Sincronizzazione: modifiche in attesa' }[ciclo] || testoStato();
+  emetti('sync:stato', { visibile: c, testo: testoStato(), errore: Y.fase === 'errore', ciclo, frase });
+}
+function diEsito() {
+  const chi = Y.chiesto; Y.chiesto = '';
+  if (!chi) return;
+  if (Y.fase === 'ok') avviso('Documenti allineati con Dropbox');
+  else if (Y.fase === 'errore') avviso(testoStato() || Y.errore, { durata: 6000 });
+  else if (chi === 'tocco') avviso(Y.fase === 'senzaRete' ? 'Senza rete: i documenti si allineano quando torna.' : 'In attesa del Wi-Fi: con la rete mobile le modifiche restano in coda.', { durata: 5000 });
+}
+function chiediGiro() {
+  Y.chiesto = 'tocco';
+  if (navigator.onLine) avviso('Allineo con Dropbox', { durata: 60000 });
+  return giro();
+}
 function stato(fase, errore = null) {
   Y.fase = fase; Y.errore = errore;
-  emetti('sync:stato', { visibile: !!Y.conf?.tokenRinnovo, testo: testoStato(), errore: fase === 'errore' });
+  annuncia();
   ridisegnaImpostazioni();
 }
 
@@ -6670,7 +6717,7 @@ const programma = rimanda(() => giro(), 30000);
 function giro() {
   if (!dropboxAcceso() || !Y.conf?.tokenRinnovo) return Promise.resolve();
   if (Y.inCorso) { Y.ancora = true; return Y.inCorso; }
-  Y.inCorso = (async () => { do { Y.ancora = false; await unGiro(); } while (Y.ancora); })().finally(() => { Y.inCorso = null; });
+  Y.inCorso = (async () => { do { Y.ancora = false; await unGiro(); } while (Y.ancora); })().finally(() => { Y.inCorso = null; diEsito(); });
   return Y.inCorso;
 }
 async function unGiro() {
@@ -6816,16 +6863,15 @@ async function copiaLocale(s, base, impronta) {
 
 // ---------- sezione nelle Impostazioni (punto 163f) ----------
 sezioniExtra.push(() => {
-  if (!dropboxAcceso()) return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox in arrivo', righe: () => [
-    el('div.riga-imp.paragrafo', null, el('span.testi', null, el('span', { testo: 'Dropbox' }), el('small', { testo: 'La sincronizzazione con Dropbox è pronta e si attiva con un prossimo aggiornamento, quando l\'app sarà collegata al suo account Dropbox. Intanto usa Esporta tutto e Importa una copia.' })))] };
+  if (!dropboxAcceso()) return null;
   const c = Y.conf;
   if (!c?.tokenRinnovo) return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox non collegato', righe: () => [
-    el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Collega Dropbox' }), el('small', { testo: 'I documenti vanno nella cartella Applicazioni/plico del tuo Dropbox. Ad app chiusa non si sincronizza nulla.' })),
+    el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Collega Dropbox' }), el('small', { testo: 'I documenti vanno nella cartella che Dropbox riserva a plico: il resto del tuo Dropbox plico non lo vede. Ad app chiusa non si sincronizza nulla.' })),
       el('button.btn.piccolo.primario', { type: 'button', testo: 'Collega', onclick: () => collega() }))] };
   return { id: 'sync', titolo: 'Sincronizzazione', icona: 'nuvola', riassunto: 'Dropbox - ' + testoStato(), righe: () => [
     el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Dropbox' }), el('small', { testo: c.nome || c.email || 'Account collegato' }))),
     el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Stato' }), el('small', { testo: testoStato() })),
-      el('button.btn.piccolo', { type: 'button', testo: Y.fase === 'errore' ? 'Riprova' : 'Sincronizza ora', onclick: () => { programma.subito() || giro(); } })),
+      el('button.btn.piccolo', { type: 'button', testo: Y.fase === 'errore' ? 'Riprova' : 'Sincronizza ora', onclick: () => chiediGiro() })),
     reteNota() ? el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Solo con Wi-Fi' }), el('small', { testo: 'Con la rete mobile le modifiche restano in coda' })),
       interruttore(!!L.imp.soloWifi, 'Solo con Wi-Fi', v => impostaL('soloWifi', v).then(() => { if (!v) giro(); }))) : null,
     el('div.riga-imp', null, el('span.testi', null, el('span', { testo: 'Scollega' }), el('small', { testo: 'I documenti restano su questo dispositivo e su Dropbox.' })),
@@ -6839,14 +6885,23 @@ sezioniExtra.push(() => {
 // ---------- avvio ----------
 async function avviaSync() {
   if (!dropboxAcceso()) return;
+  ascolta('sync:tocco', () => {
+    if (Y.conf?.tokenRinnovo) { chiediGiro(); return; }
+    if (location.hash !== '#impostazioni') vai('#impostazioni');
+    setTimeout(() => mostraImpostazioni('sync'), 250);
+    avviso('Dropbox non è ancora collegato: collegalo da qui.', { durata: 5000 });
+  });
+  let tornato = false;
   try {
     const fatto = await completaCollegamento();
+    tornato = !!fatto;
     if (fatto) avviso('Dropbox collegato' + (fatto.nome ? ': ' + fatto.nome : ''));
   } catch (e) { avviso(e.message || 'Il collegamento con Dropbox non è andato a buon fine.', { durata: 6000 }); }
   Y.conf = await configurazione(); L.imp.dropbox = Y.conf;
   if (!Y.conf?.tokenRinnovo) { stato('spento'); return; }
   stato('attesa');
-  giro();
+  Y.chiesto = 'apertura';
+  if (tornato) setTimeout(giro, 1500); else giro();   // prima si legge "Dropbox collegato", poi l'esito
   ascolta('libreria:cambiata', () => { if (Y.conf?.tokenRinnovo) { programma(); if (Y.fase !== 'inCorso') stato('attesa'); } });
   ascolta('documento:chiuso', ({ id, password }) => { if (password) Y.password.set(id, password); programma.subito() || giro(); });
   addEventListener('online', () => giro());
